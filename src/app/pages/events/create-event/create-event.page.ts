@@ -1,11 +1,21 @@
 import { Component, OnInit } from '@angular/core';
 import { ImageCroppedEvent } from 'ngx-image-cropper';
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormGroup, ValidationErrors, Validators } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
 import { ToastController } from '@ionic/angular';
 import { ToastService } from 'src/app/service/utils/toast.service';
 import { EventService, Event as ClubEvent, CreateEventData } from 'src/app/service/event.service';
 import { LocationData } from 'src/app/components/mapbox-autocomplete/mapbox-autocomplete.component';
+
+// Spec 011: a ride's distance has at most one decimal place (the server checks too).
+export const DISTANCE_MESSAGE = 'Distance must be a number from 0 to 10000 km with at most one decimal place';
+function oneDecimalPlace(control: AbstractControl): ValidationErrors | null {
+  const v = control.value;
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  if (!Number.isFinite(n)) return { distance: true };
+  return Math.abs(n * 10 - Math.round(n * 10)) > 1e-9 ? { distance: true } : null;
+}
 
 @Component({
   selector: 'app-create-event',
@@ -73,7 +83,18 @@ export class CreateEventPage implements OnInit {
       isPrivate: [this.isGlobal ? false : true],
       // Global-only optional cap on attendees (empty = unlimited)
       maxAttendees: [null, [Validators.min(1), Validators.max(100000)]],
+      // Spec 011: optional, rides only (empty = no distance)
+      distanceKm: [null, [Validators.min(0), Validators.max(10000), oneDecimalPlace]],
     });
+
+    // A distance only belongs to rides: drop it when the type changes.
+    this.createEventForm.get('eventType')?.valueChanges.subscribe((type) => {
+      if (type !== 'ride') this.createEventForm.get('distanceKm')?.reset(null);
+    });
+  }
+
+  get isRide(): boolean {
+    return this.createEventForm?.get('eventType')?.value === 'ride';
   }
 
   onFileSelected(event: Event): void {
@@ -168,6 +189,10 @@ export class CreateEventPage implements OnInit {
    * Implements a two-step process: create event first, then upload image if present.
    */
   createEvent() {
+    if (this.createEventForm.get('distanceKm')?.invalid) {
+      this.toastService.presentToast(DISTANCE_MESSAGE, 'top', 3000);
+      return;
+    }
     if (this.createEventForm.invalid) {
       this.toastService.presentToast('Please fill out all required fields correctly.', 'top', 3000);
       return;
@@ -212,6 +237,11 @@ export class CreateEventPage implements OnInit {
       isPrivate: this.isGlobal ? false : this.createEventForm.get('isPrivate')?.value,
       scope: this.scope,
     };
+
+    const distance = this.createEventForm.get('distanceKm')?.value;
+    if (this.isRide && distance !== null && distance !== undefined && distance !== '') {
+      eventData.distanceKm = Number(distance);
+    }
 
     if (this.isGlobal) {
       const cap = this.createEventForm.get('maxAttendees')?.value;
