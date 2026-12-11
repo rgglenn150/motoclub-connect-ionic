@@ -46,6 +46,17 @@ export interface Event {
   isCreator?: boolean;
   joinPolicy?: 'instant';
   attendees?: EventAttendee[];
+  // Spec 011: the viewer is a member of this club event's club (always false for global)
+  isClubMember?: boolean;
+  // Spec 011: a ride's optional distance, and whether the viewer may change it
+  distanceKm?: number | null;
+  canEditDistance?: boolean;
+}
+
+// Spec 011: PATCH /api/event/:eventId/distance response
+export interface EventDistanceResponse {
+  _id: string;
+  distanceKm: number | null;
 }
 
 // Paginated events response for the "my clubs" feed
@@ -81,6 +92,7 @@ export interface CreateEventData {
   isPrivate?: boolean;
   scope?: 'club' | 'global';
   maxAttendees?: number | null;
+  distanceKm?: number; // Spec 011: rides only; omit for no distance
 }
 
 @Injectable({
@@ -335,6 +347,19 @@ export class EventService {
       .pipe(
         catchError(error => {
           console.error('Error joining event:', error);
+          return throwError(() => error);
+        })
+      );
+  }
+
+  /**
+   * Set (a number) or clear (null) a ride's distance in km (spec 011).
+   */
+  updateEventDistance(eventId: string, distanceKm: number | null): Observable<EventDistanceResponse> {
+    return this.http.patch<EventDistanceResponse>(`${this.baseUrl}/${eventId}/distance`, { distanceKm })
+      .pipe(
+        catchError(error => {
+          console.error('Error updating event distance:', error);
           return throwError(() => error);
         })
       );

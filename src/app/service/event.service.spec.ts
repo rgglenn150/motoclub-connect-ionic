@@ -132,4 +132,24 @@ describe('EventService', () => {
       expect(shown.map((e) => e.name)).toEqual(['old ride']);
     });
   });
+
+  // Spec 011 FR-009
+  describe('updateEventDistance', () => {
+    it('PATCHes the distance and returns the saved value', () => {
+      let saved: { _id: string; distanceKm: number | null } | undefined;
+      service.updateEventDistance('e1', 85.5).subscribe((r) => (saved = r));
+      const req = httpMock.expectOne(`${environment.apiUrl}/event/e1/distance`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ distanceKm: 85.5 });
+      req.flush({ _id: 'e1', distanceKm: 85.5 });
+      expect(saved).toEqual({ _id: 'e1', distanceKm: 85.5 });
+    });
+
+    it('sends null to clear the distance', () => {
+      service.updateEventDistance('e1', null).subscribe();
+      const req = httpMock.expectOne(`${environment.apiUrl}/event/e1/distance`);
+      expect(req.request.body).toEqual({ distanceKm: null });
+      req.flush({ _id: 'e1', distanceKm: null });
+    });
+  });
 });

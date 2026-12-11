@@ -13,6 +13,7 @@ export class EventDetailPage implements OnInit {
   isLoading = true;
   error: string | null = null;
   isMutating = false;
+  isSavingDistance = false;
 
   constructor(
     private route: ActivatedRoute,
@@ -74,6 +75,16 @@ export class EventDetailPage implements OnInit {
     return this.event?.scope === 'global';
   }
 
+  /**
+   * Global events, and club events the viewer may join, is hosting, or already
+   * attends (spec 011 FR-014). An attendee who has since left the club can
+   * still leave the event.
+   */
+  get showJoinBlock(): boolean {
+    if (!this.event) return false;
+    return this.isGlobal || !!this.event.isCreator || !!this.event.isClubMember || !!this.event.isJoined;
+  }
+
   get attendeeCount(): number {
     return this.event?.attendeeCount ?? 0;
   }
@@ -129,7 +140,7 @@ export class EventDetailPage implements OnInit {
           this.event.attendeeCount = prev.attendeeCount;
         }
         this.isMutating = false;
-        this.showToast('Could not join event', 'danger');
+        this.showToast(err?.error?.message || 'Could not join event', 'danger');
       }
     });
   }
@@ -160,6 +171,77 @@ export class EventDetailPage implements OnInit {
         this.showToast('Could not leave event', 'danger');
       }
     });
+  }
+
+  // ---- Spec 011: a ride's distance (FR-009, FR-010) ----
+
+  get hasDistance(): boolean {
+    return typeof this.event?.distanceKm === 'number';
+  }
+
+  get showDistance(): boolean {
+    if (this.event?.eventType !== 'ride') return false;
+    return this.hasDistance || !!this.event.canEditDistance;
+  }
+
+  async editDistance() {
+    if (!this.event?.canEditDistance || this.isSavingDistance) return;
+    const hasDistance = this.hasDistance;
+    const alert = await this.alertCtrl.create({
+      header: 'Ride distance',
+      message: 'In km, up to one decimal place.',
+      cssClass: 'dark-alert',
+      inputs: [
+        {
+          name: 'distanceKm',
+          type: 'number',
+          min: 0,
+          max: 10000,
+          placeholder: 'e.g. 85.5',
+          value: hasDistance ? this.event.distanceKm : '',
+          attributes: { inputmode: 'decimal', step: '0.1' },
+        },
+      ],
+      buttons: [
+        { text: 'Cancel', role: 'cancel' },
+        ...(hasDistance ? [{ text: 'Clear', handler: () => { this.saveDistance(null); } }] : []),
+        { text: 'Save', handler: (data: { distanceKm: string }) => this.saveDistance(data?.distanceKm) },
+      ],
+    });
+    await alert.present();
+  }
+
+  /**
+   * Validates and saves a distance; empty or null clears it. Returns false to
+   * keep the dialog open when the value is refused before sending.
+   */
+  saveDistance(raw: string | number | null | undefined): boolean {
+    if (!this.event?._id) return false;
+    let value: number | null = null;
+    if (raw !== null && raw !== undefined && String(raw).trim() !== '') {
+      const n = Number(raw);
+      const tenths = n * 10;
+      if (!Number.isFinite(n) || n < 0 || n > 10000 || Math.abs(tenths - Math.round(tenths)) > 1e-9) {
+        this.showToast('Distance must be a number from 0 to 10000 km with at most one decimal place', 'danger');
+        return false;
+      }
+      value = Math.round(tenths) / 10;
+    }
+
+    this.isSavingDistance = true;
+    this.eventService.updateEventDistance(this.event._id, value).subscribe({
+      next: (res) => {
+        if (this.event) this.event.distanceKm = res.distanceKm;
+        this.isSavingDistance = false;
+        this.showToast(res.distanceKm === null ? 'Distance cleared' : 'Distance saved', 'success');
+      },
+      error: (err) => {
+        console.error('Failed to save distance:', err);
+        this.isSavingDistance = false;
+        this.showToast(err?.error?.message || 'Could not save the distance', 'danger');
+      },
+    });
+    return true;
   }
 
   async confirmDelete() {
