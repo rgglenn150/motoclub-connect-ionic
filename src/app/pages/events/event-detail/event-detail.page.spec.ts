@@ -88,6 +88,12 @@ describe('EventDetailPage', () => {
     expect(el.querySelector('.leave-btn')).not.toBeNull();
   });
 
+  it('still offers Leave to an attendee who is no longer in the club', () => {
+    const el = render(clubRide({ isClubMember: false, isJoined: true, attendeeCount: 2 }));
+    expect(el.querySelector('.leave-btn')).not.toBeNull();
+    expect(el.querySelector('.join-btn')).toBeNull();
+  });
+
   // Spec 011 FR-009, FR-010: a ride's distance
   describe('distance', () => {
     it('shows the distance of a ride that has one', () => {

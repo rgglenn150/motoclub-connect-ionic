@@ -75,10 +75,14 @@ export class EventDetailPage implements OnInit {
     return this.event?.scope === 'global';
   }
 
-  /** Global events, and club events the viewer may join or is hosting (spec 011 FR-014). */
+  /**
+   * Global events, and club events the viewer may join, is hosting, or already
+   * attends (spec 011 FR-014). An attendee who has since left the club can
+   * still leave the event.
+   */
   get showJoinBlock(): boolean {
     if (!this.event) return false;
-    return this.isGlobal || !!this.event.isCreator || !!this.event.isClubMember;
+    return this.isGlobal || !!this.event.isCreator || !!this.event.isClubMember || !!this.event.isJoined;
   }
 
   get attendeeCount(): number {
