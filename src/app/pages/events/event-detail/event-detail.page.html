@@ -93,8 +93,8 @@
     </div>
     <!-- END HERO -->
 
-    <!-- JOIN / LEAVE BLOCK (global events only) -->
-    <div class="join-block" *ngIf="isGlobal">
+    <!-- JOIN / LEAVE BLOCK: global events, and club events for members of the club or attendees (spec 011) -->
+    <div class="join-block" *ngIf="showJoinBlock">
       <!-- Creator -->
       <ng-container *ngIf="event.isCreator">
         <span class="hosting-pill">You're hosting</span>
@@ -159,11 +159,6 @@
       </div>
     </div>
 
-    <!-- Hosting badge for club-scoped events (creator only) -->
-    <div class="join-block" *ngIf="!isGlobal && event.isCreator">
-      <span class="hosting-pill">You're hosting</span>
-    </div>
-
     <!-- INFO SECTIONS -->
     <div class="info-section">
 
@@ -201,6 +196,29 @@
               {{ event.geolocation?.placeName }}
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- Distance (rides; spec 011) -->
+      <div class="info-card distance-card" *ngIf="showDistance">
+        <div class="info-row">
+          <div class="info-icon">
+            <ion-icon name="speedometer-outline"></ion-icon>
+          </div>
+          <div class="info-text">
+            <div class="label">Distance</div>
+            <div class="value" *ngIf="hasDistance">{{ event.distanceKm | number:'1.0-1' }} km</div>
+            <div class="value-sub" *ngIf="!hasDistance">Not set</div>
+          </div>
+          <button
+            *ngIf="event.canEditDistance"
+            class="distance-edit-btn"
+            type="button"
+            aria-label="Edit distance"
+            (click)="editDistance()"
+            [disabled]="isSavingDistance">
+            <ion-icon name="create-outline"></ion-icon>
+          </button>
         </div>
       </div>
 

@@ -76,6 +76,21 @@
         </ion-select>
       </ion-item>
 
+      <!-- Distance (rides only, optional; spec 011) -->
+      <ion-item *ngIf="isRide" class="asphalt-input-item" lines="none">
+        <ion-icon name="speedometer-outline" slot="start" class="asphalt-icon"></ion-icon>
+        <ion-input
+          formControlName="distanceKm"
+          type="number"
+          min="0"
+          max="10000"
+          step="0.1"
+          inputmode="decimal"
+          aria-label="Distance in km (optional)"
+          placeholder="Distance in km (optional)">
+        </ion-input>
+      </ion-item>
+
       <!-- Event Privacy Toggle (club mode only) -->
       <ion-item *ngIf="!isGlobal" class="asphalt-input-item privacy-toggle-item" lines="none">
         <ion-icon name="eye-outline" slot="start" class="asphalt-icon"></ion-icon>
