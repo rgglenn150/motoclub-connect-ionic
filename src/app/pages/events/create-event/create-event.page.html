@@ -183,11 +183,17 @@
 
 <ion-footer class="asphalt-footer">
   <ion-toolbar>
+    <!-- Spec 012: the club admin check failed (e.g. offline) -->
+    <div class="admin-check-failed" *ngIf="adminCheck === 'failed'">
+      <span>Couldn't check your role in this club.</span>
+      <ion-button fill="clear" size="small" (click)="checkClubAdmin()">Retry</ion-button>
+    </div>
     <ion-button 
       expand="block" 
       class="asphalt-button-primary" 
       (click)="createEvent()" 
-      [disabled]="createEventForm.invalid || isLoading">
+      [disabled]="createEventForm.invalid || isLoading || adminCheck !== 'ok'">
+      <ion-spinner *ngIf="adminCheck === 'checking'" name="crescent" slot="start"></ion-spinner>
       Create Event
     </ion-button>
   </ion-toolbar>

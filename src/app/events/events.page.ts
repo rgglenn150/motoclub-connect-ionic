@@ -339,17 +339,20 @@ export class EventsPage implements OnInit, ViewWillEnter {
   }
 
   /**
-   * For a club-scoped event we need a clubId. Fetch the user's clubs:
-   *  - 0  → toast "Join a club first"
+   * For a club-scoped event we need a clubId. Only club admins can create club
+   * events (spec 012), so fetch the clubs the user administers:
+   *  - 0  → toast "Only club admins can create club events"
    *  - 1  → navigate straight into create-event for that club
    *  - 2+ → present a club picker action sheet
    */
   private async startNewClubEvent() {
     try {
-      const res = await this.clubService.getMyClubsPaginated(1, 20).toPromise();
+      const res = await this.clubService
+        .getMyClubsPaginated(1, 20, '', 'members', 'admin')
+        .toPromise();
       const clubs: any[] = (res && (res as any).clubs) || [];
       if (clubs.length === 0) {
-        this.showInfoToast('Join a club first');
+        this.showInfoToast('Only club admins can create club events');
         return;
       }
       if (clubs.length === 1) {

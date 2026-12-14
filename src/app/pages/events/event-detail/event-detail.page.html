@@ -260,8 +260,8 @@
         <span>{{ event.isPrivate ? 'Private Event' : 'Public Event' }}</span>
       </div>
 
-      <!-- Delete (creator only) -->
-      <div class="danger-zone" *ngIf="event.isCreator">
+      <!-- Delete: club admins for club events, the creator for global ones (spec 012) -->
+      <div class="danger-zone" *ngIf="event.canDelete">
         <button class="delete-btn" (click)="confirmDelete()">
           <ion-icon name="trash-outline"></ion-icon>
           Delete Event

@@ -262,16 +262,31 @@ export class EventDetailPage implements OnInit {
     await alert.present();
   }
 
+  private clubIdOf(event: AppEvent): string | null {
+    const club = event.club;
+    if (!club) return null;
+    return typeof club === 'string' ? club : club._id ?? null;
+  }
+
   private deleteEvent() {
     if (!this.event?._id) return;
     this.eventService.deleteEvent(this.event._id).subscribe({
       next: () => {
         this.showToast('Event deleted', 'success');
-        this.router.navigate(['/tabs/events'], { replaceUrl: true });
+        // Spec 012 US3 AC5: back to the club's events for a club event
+        const clubId = this.event?.scope === 'club' ? this.clubIdOf(this.event) : null;
+        if (clubId) {
+          this.router.navigate(['/clubs', clubId], {
+            queryParams: { tab: 'events' },
+            replaceUrl: true,
+          });
+        } else {
+          this.router.navigate(['/tabs/events'], { replaceUrl: true });
+        }
       },
       error: (err) => {
         console.error('Failed to delete event:', err);
-        this.showToast('Could not delete event', 'danger');
+        this.showToast(err?.error?.message || 'Could not delete event', 'danger');
       },
     });
   }
