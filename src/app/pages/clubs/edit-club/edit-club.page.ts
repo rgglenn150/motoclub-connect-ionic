@@ -187,7 +187,7 @@ export class EditClubPage implements OnInit, OnDestroy, ViewWillLeave {
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (status) => {
-          this.isAdmin = status.role === 'admin' || status.isAdmin;
+          this.isAdmin = status.role === 'admin';
           if (!this.isAdmin) {
             this.toastService.presentToast('You do not have permission to edit this club', 'top', 3000);
             this.router.navigate(['/clubs', this.clubId]);

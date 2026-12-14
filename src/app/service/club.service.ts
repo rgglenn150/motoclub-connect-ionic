@@ -18,7 +18,8 @@ import {
   LocationCoordinates,
   UserLocationInfo,
   DistanceInfo,
-  PaginatedClubsResponse
+  PaginatedClubsResponse,
+  MembershipStatusResponse
 } from '../models/club.model';
 
 // Re-export for backward compatibility
@@ -36,7 +37,8 @@ export {
   LocationCoordinates,
   UserLocationInfo,
   DistanceInfo,
-  PaginatedClubsResponse
+  PaginatedClubsResponse,
+  MembershipStatusResponse
 } from '../models/club.model';
 
 @Injectable({
@@ -103,11 +105,22 @@ export class ClubService {
    * @param sort - Sort option: 'members' (default), 'newest', 'name'
    * @returns An Observable with paginated club data
    */
-  getMyClubsPaginated(page = 1, limit = 15, search = '', sort = 'members'): Observable<PaginatedClubsResponse> {
+  getMyClubsPaginated(
+    page = 1,
+    limit = 15,
+    search = '',
+    sort = 'members',
+    role?: 'admin'
+  ): Observable<PaginatedClubsResponse> {
     let params = new HttpParams()
       .set('page', page.toString())
       .set('limit', limit.toString())
       .set('sort', sort);
+
+    // Spec 012: only the clubs the user administers
+    if (role) {
+      params = params.set('role', role);
+    }
 
     if (search && search.trim().length > 0) {
       params = params.set('search', search.trim());
@@ -443,8 +456,8 @@ export class ClubService {
    * @param clubId - The ID of the club
    * @returns An Observable with membership status information
    */
-  getMembershipStatus(clubId: string): Observable<any> {
-    return this.http.get(`${this.baseUrl}/${clubId}/membership-status`);
+  getMembershipStatus(clubId: string): Observable<MembershipStatusResponse> {
+    return this.http.get<MembershipStatusResponse>(`${this.baseUrl}/${clubId}/membership-status`);
   }
 
   // --- ADMIN MANAGEMENT METHODS ---

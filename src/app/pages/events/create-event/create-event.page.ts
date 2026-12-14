@@ -5,6 +5,7 @@ import { Router, ActivatedRoute } from '@angular/router';
 import { ToastController } from '@ionic/angular';
 import { ToastService } from 'src/app/service/utils/toast.service';
 import { EventService, Event as ClubEvent, CreateEventData } from 'src/app/service/event.service';
+import { ClubService } from 'src/app/service/club.service';
 import { LocationData } from 'src/app/components/mapbox-autocomplete/mapbox-autocomplete.component';
 
 // Spec 011: a ride's distance has at most one decimal place (the server checks too).
@@ -33,6 +34,12 @@ export class CreateEventPage implements OnInit {
   clubId: string = '';
   scope: 'club' | 'global' = 'club';
   selectedLocation: LocationData | null = null;
+  /**
+   * Spec 012: only club admins can create club events. The server decides;
+   * this only keeps non-admins from filling in a form they can't save.
+   * Global events need no check.
+   */
+  adminCheck: 'checking' | 'ok' | 'failed' = 'ok';
 
   get isGlobal(): boolean {
     return this.scope === 'global';
@@ -55,7 +62,8 @@ export class CreateEventPage implements OnInit {
     private toastService: ToastService,
     private router: Router,
     private activatedRoute: ActivatedRoute,
-    private toastController: ToastController
+    private toastController: ToastController,
+    private clubService: ClubService
   ) {}
 
   ngOnInit() {
@@ -70,6 +78,10 @@ export class CreateEventPage implements OnInit {
       this.toastService.presentToast('No club selected. Please select a club first.', 'top', 3000);
       this.router.navigate(['/tabs/clubs']);
       return;
+    }
+
+    if (!this.isGlobal) {
+      this.checkClubAdmin();
     }
 
     this.createEventForm = this.formBuilder.group({
@@ -90,6 +102,26 @@ export class CreateEventPage implements OnInit {
     // A distance only belongs to rides: drop it when the type changes.
     this.createEventForm.get('eventType')?.valueChanges.subscribe((type) => {
       if (type !== 'ride') this.createEventForm.get('distanceKm')?.reset(null);
+    });
+  }
+
+  /** Spec 012 research R4: stop non-admins who open this page directly. */
+  checkClubAdmin() {
+    this.adminCheck = 'checking';
+    this.clubService.getMembershipStatus(this.clubId).subscribe({
+      next: (status) => {
+        if (status.role === 'admin') {
+          this.adminCheck = 'ok';
+          return;
+        }
+        this.toastService.presentToast('Only club admins can create events for this club', 'top', 3000);
+        this.router.navigate(['/clubs', this.clubId], { replaceUrl: true });
+      },
+      error: (err) => {
+        console.error('Could not check club admin status:', err);
+        this.adminCheck = 'failed';
+        this.toastService.presentToast('Could not check your role in this club. Please try again.', 'top', 3000);
+      },
     });
   }
 
@@ -189,6 +221,7 @@ export class CreateEventPage implements OnInit {
    * Implements a two-step process: create event first, then upload image if present.
    */
   createEvent() {
+    if (this.adminCheck !== 'ok') return;
     if (this.createEventForm.get('distanceKm')?.invalid) {
       this.toastService.presentToast(DISTANCE_MESSAGE, 'top', 3000);
       return;
@@ -349,9 +382,9 @@ export class CreateEventPage implements OnInit {
     } else if (error.status === 401) {
       errorMessage = 'You are not authorized to create events. Please log in again.';
     } else if (error.status === 403) {
-      errorMessage = 'You do not have permission to create events for this club.';
+      errorMessage = error.error?.message || 'You do not have permission to create events for this club.';
     } else if (error.status === 404) {
-      errorMessage = 'Club not found. Please select a valid club.';
+      errorMessage = error.error?.message || 'Club not found. Please select a valid club.';
     } else if (error.status === 500) {
       errorMessage = 'Server error. Please try again later.';
     } else if (!navigator.onLine) {
