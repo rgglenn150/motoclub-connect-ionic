@@ -170,3 +170,12 @@ ion-item {
 ion-label {
   margin-left: 1rem;
 }
+
+/* App version line (spec 013): small, muted, one line, clear of the tab bar */
+.app-version {
+  margin: 0;
+  padding: 0 16px 24px;
+  font-size: 12px;
+  text-align: center;
+  white-space: nowrap;
+}

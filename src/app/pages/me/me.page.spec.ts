@@ -1,4 +1,4 @@
-import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
@@ -9,6 +9,7 @@ import { SharedModule } from 'src/app/shared/shared.module';
 import { LoadingSpinnerComponent } from '../../components/utils/loading-spinner/loading-spinner.component';
 
 import { MePage } from './me.page';
+import { APP_VERSION } from '../../app-version';
 
 @Component({ template: '' })
 class DummyComponent {}
@@ -47,4 +48,44 @@ describe('MePage', () => {
 
     expect(component).toBeTruthy();
   }));
+
+  describe('app version (spec 013)', () => {
+    const versionText = (): string =>
+      (fixture.nativeElement.querySelector('.app-version') as HTMLElement | null)?.textContent?.trim() ?? '';
+
+    beforeEach(() => {
+      authService.getLoggedInUser.and.returnValue(of({ firstName: 'Test', lastName: 'User' } as any));
+    });
+
+    it('shows "motoclubconnect v" followed by the app version', fakeAsync(() => {
+      fixture.detectChanges();
+      tick();
+      fixture.detectChanges();
+
+      expect(versionText()).toBe(`motoclubconnect v${APP_VERSION}`);
+    }));
+
+    it('reads the version from APP_VERSION, not a fixed string', fakeAsync(() => {
+      component.appVersion = '9.8.7-test';
+      fixture.detectChanges();
+      tick();
+      fixture.detectChanges();
+
+      expect(versionText()).toBe('motoclubconnect v9.8.7-test');
+    }));
+
+    it('still shows the version when the stats fail to load', fakeAsync(() => {
+      fixture.detectChanges();
+      const http = TestBed.inject(HttpTestingController);
+      http
+        .match(() => true)
+        .filter((req) => req.request.url.includes('stats'))
+        .forEach((req) => req.flush({ message: 'offline' }, { status: 0, statusText: 'Unknown Error' }));
+      tick();
+      fixture.detectChanges();
+
+      expect(component.stats).toBeNull();
+      expect(versionText()).toBe(`motoclubconnect v${APP_VERSION}`);
+    }));
+  });
 });
