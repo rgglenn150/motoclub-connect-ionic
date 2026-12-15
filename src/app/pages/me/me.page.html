@@ -64,25 +64,25 @@
     <div class="px-4">
       <div class="rounded-lg overflow-hidden">
         <!-- Edit Profile -->
-        <ion-item button (click)="goTo('edit-profile')" class="asphalt-list-item">
+        <ion-item button [detail]="false" (click)="goTo('edit-profile')" class="asphalt-list-item">
           <ion-icon name="person-outline" class="text-xl asphalt-accent" slot="start"></ion-icon>
           <ion-label class="font-semibold">Edit Profile</ion-label>
           <ion-icon name="chevron-forward-outline" class="asphalt-muted" slot="end"></ion-icon>
         </ion-item>
         <!-- My Garage -->
-        <ion-item button (click)="goTo('garage')" class="asphalt-list-item">
+        <ion-item button [detail]="false" (click)="goTo('garage')" class="asphalt-list-item">
           <ion-icon name="key-outline" class="text-xl asphalt-accent" slot="start"></ion-icon>
           <ion-label class="font-semibold">My Garage</ion-label>
           <ion-icon name="chevron-forward-outline" class="asphalt-muted" slot="end"></ion-icon>
         </ion-item>
         <!-- Ride History -->
-        <ion-item button (click)="goTo('ride-history')" class="asphalt-list-item">
+        <ion-item button [detail]="false" (click)="goTo('ride-history')" class="asphalt-list-item">
           <ion-icon name="map-outline" class="text-xl asphalt-accent" slot="start"></ion-icon>
           <ion-label class="font-semibold">Ride History</ion-label>
           <ion-icon name="chevron-forward-outline" class="asphalt-muted" slot="end"></ion-icon>
         </ion-item>
         <!-- Achievements -->
-        <ion-item button (click)="goTo('achievements')" class="asphalt-list-item">
+        <ion-item button [detail]="false" (click)="goTo('achievements')" class="asphalt-list-item">
           <ion-icon name="trophy-outline" class="text-xl asphalt-accent" slot="start"></ion-icon>
           <ion-label class="font-semibold">Achievements</ion-label>
           <ion-icon name="chevron-forward-outline" class="asphalt-muted" slot="end"></ion-icon>
@@ -94,13 +94,13 @@
     <div class="px-4 mt-6">
       <div class="rounded-lg overflow-hidden">
         <!-- Settings -->
-        <ion-item button (click)="goTo('settings')" class="asphalt-list-item">
+        <ion-item button [detail]="false" (click)="goTo('settings')" class="asphalt-list-item">
           <ion-icon name="settings-outline" class="text-xl asphalt-accent" slot="start"></ion-icon>
           <ion-label class="font-semibold">Settings</ion-label>
           <ion-icon name="chevron-forward-outline" class="asphalt-muted" slot="end"></ion-icon>
         </ion-item>
         <!-- Help & Support -->
-        <ion-item button (click)="goTo('help')" class="asphalt-list-item">
+        <ion-item button [detail]="false" (click)="goTo('help')" class="asphalt-list-item">
           <ion-icon name="help-buoy-outline" class="text-xl asphalt-accent" slot="start"></ion-icon>
           <ion-label class="font-semibold">Help & Support</ion-label>
           <ion-icon name="chevron-forward-outline" class="asphalt-muted" slot="end"></ion-icon>

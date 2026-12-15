@@ -49,6 +49,27 @@ describe('MePage', () => {
     expect(component).toBeTruthy();
   }));
 
+  describe('menu row arrows (spec 014)', () => {
+    it('gives every clickable row one themed arrow and no automatic iOS arrow', fakeAsync(() => {
+      authService.getLoggedInUser.and.returnValue(of({ firstName: 'Test', lastName: 'User' } as any));
+      fixture.detectChanges();
+      tick();
+      fixture.detectChanges();
+
+      const rows = Array.from(fixture.nativeElement.querySelectorAll('ion-item[button]')) as Array<
+        HTMLElement & { detail?: boolean }
+      >;
+      expect(rows.length).toBe(6);
+      rows.forEach((row) => {
+        const label = row.querySelector('ion-label')?.textContent?.trim();
+        expect(row.detail).withContext(`${label}: automatic arrow`).toBe(false);
+        expect(row.querySelectorAll('ion-icon[name="chevron-forward-outline"]').length)
+          .withContext(`${label}: themed arrows`)
+          .toBe(1);
+      });
+    }));
+  });
+
   describe('app version (spec 013)', () => {
     const versionText = (): string =>
       (fixture.nativeElement.querySelector('.app-version') as HTMLElement | null)?.textContent?.trim() ?? '';
@@ -78,9 +99,8 @@ describe('MePage', () => {
       fixture.detectChanges();
       const http = TestBed.inject(HttpTestingController);
       http
-        .match(() => true)
-        .filter((req) => req.request.url.includes('stats'))
-        .forEach((req) => req.flush({ message: 'offline' }, { status: 0, statusText: 'Unknown Error' }));
+        .expectOne((req) => req.url.includes('/me/stats'))
+        .flush({ message: 'offline' }, { status: 0, statusText: 'Unknown Error' });
       tick();
       fixture.detectChanges();
 
