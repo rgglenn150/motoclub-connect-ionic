@@ -7,6 +7,7 @@ import { UserService, UserStats } from '../../service/user.service';
 import { UserStateService } from '../../service/user-state.service';
 import { Subject, takeUntil } from 'rxjs';
 import { ViewWillLeave } from '@ionic/angular';
+import { APP_VERSION } from '../../app-version';
 
 @Component({
   selector: 'app-me',
@@ -24,6 +25,9 @@ export class MePage implements OnInit, OnDestroy, ViewWillLeave {
     joinDate: 'March 2024',
     profilePhoto: 'https://placehold.co/100x100/F59E0B/2D3748?text=R',
   };
+
+  // Shown at the bottom of the page (spec 013)
+  appVersion = APP_VERSION;
 
   // Live stats from the backend (rides attended, km ridden, clubs joined)
   stats: UserStats | null = null;
