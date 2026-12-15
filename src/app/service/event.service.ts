@@ -51,6 +51,8 @@ export interface Event {
   // Spec 011: a ride's optional distance, and whether the viewer may change it
   distanceKm?: number | null;
   canEditDistance?: boolean;
+  // Spec 012: whether the viewer may delete this event (club admin, or the creator of a global event)
+  canDelete?: boolean;
 }
 
 // Spec 011: PATCH /api/event/:eventId/distance response

@@ -161,4 +161,39 @@ describe('EventDetailPage', () => {
       jasmine.objectContaining({ message: 'Only members of this club can join its events' })
     );
   });
+
+  // Spec 012: delete is offered by the server's canDelete, not by isCreator.
+  describe('delete', () => {
+    const hasDelete = (el: HTMLElement) => !!el.querySelector('.danger-zone');
+
+    it('shows the delete section when canDelete is true', () => {
+      expect(hasDelete(render(clubRide({ canDelete: true })))).toBeTrue();
+    });
+
+    it('hides it from a creator who may not delete', () => {
+      expect(hasDelete(render(clubRide({ isCreator: true, canDelete: false })))).toBeFalse();
+    });
+
+    it("goes to the club's events after deleting a club event", () => {
+      render(clubRide({ canDelete: true }));
+      eventService.deleteEvent.and.returnValue(of({ success: true }));
+      (page as any).deleteEvent();
+      const router = TestBed.inject(Router) as jasmine.SpyObj<Router>;
+      expect(router.navigate).toHaveBeenCalledWith(
+        ['/clubs', 'c1'],
+        jasmine.objectContaining({ queryParams: { tab: 'events' } })
+      );
+    });
+
+    it('shows the server message when a delete is refused', () => {
+      render(clubRide({ canDelete: true }));
+      eventService.deleteEvent.and.returnValue(
+        throwError(() => ({ error: { message: 'Only club admins can delete club events' } }))
+      );
+      (page as any).deleteEvent();
+      expect(toastCtrl.create).toHaveBeenCalledWith(
+        jasmine.objectContaining({ message: 'Only club admins can delete club events' })
+      );
+    });
+  });
 });

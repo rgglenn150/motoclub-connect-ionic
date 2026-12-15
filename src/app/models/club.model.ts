@@ -110,6 +110,20 @@ export interface PaginatedClubsResponse {
 }
 
 /**
+ * GET /api/club/:clubId/membership-status. Members get their role; a pending
+ * join request gets its id and date; everyone else gets `not-member`.
+ */
+export interface MembershipStatusResponse {
+  status: 'admin' | 'member' | 'pending' | 'not-member';
+  role?: 'admin' | 'member';
+  memberSince?: string;
+  permissions?: string[];
+  memberId?: string;
+  joinRequestId?: string;
+  requestedAt?: string;
+}
+
+/**
  * Interface for club search and filtering
  */
 export interface ClubSearchCriteria {
