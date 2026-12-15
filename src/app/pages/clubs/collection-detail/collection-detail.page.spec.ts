@@ -26,6 +26,7 @@ import { SharedModule } from '../../../shared/shared.module';
 import { BROWSER_HISTORY, BrowserHistory } from '../../../service/dialog-history.service';
 import { ReceiptImageService } from '../../../service/receipt-image.service';
 import { RECEIPT_ERROR_MESSAGES } from '../../../models/payment.model';
+import { KeyboardAssistService } from '../../../service/keyboard-assist.service';
 
 /** A history stack that fires popstate like a browser, so specs never touch the real one. */
 class FakeHistory implements BrowserHistory {
@@ -811,6 +812,94 @@ describe('CollectionDetailPage', () => {
       expect(form().querySelector('.payment-fields .frosted-shield')).toBeNull();
       expect(save().disabled).toBeFalse();
       expect(form().querySelector('.payment-fields')!.classList).not.toContain('frosted');
+    });
+  });
+
+  describe('keyboard keeps Add Payment fields visible (spec 015)', () => {
+    const form = () =>
+      Array.from(document.querySelectorAll<HTMLElement>('ion-modal.add-payment-modal'))
+        .filter((m) => m.querySelector('.payment-fields'))
+        .pop()!;
+    const inputs = () => Array.from(form().querySelectorAll('.payment-fields ion-input')) as HTMLElement[];
+    const focusEvent = (el: HTMLElement) => ({ target: el } as unknown as Event);
+    let keyboard: KeyboardAssistService;
+    let releases: jasmine.Spy[];
+
+    beforeEach(async () => {
+      keyboard = TestBed.inject(KeyboardAssistService);
+      releases = [];
+      spyOn(keyboard, 'keepInView').and.callFake(() => {
+        const release = jasmine.createSpy('release');
+        releases.push(release);
+        return release;
+      });
+      fixture.detectChanges();
+      page.openAddPaymentModal();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    });
+
+    afterEach(async () => {
+      await page.closeDialogs();
+      fixture.detectChanges();
+    });
+
+    it('wires focus on all 7 Add Payment inputs to the keyboard assist (FR-001)', () => {
+      expect(inputs().length).toBe(7);
+      inputs().forEach((input) => input.dispatchEvent(new CustomEvent('ionFocus', { bubbles: true })));
+
+      expect(keyboard.keepInView).toHaveBeenCalledTimes(7);
+    });
+
+    it("passes the field's row and the dialog's scroll area", () => {
+      const input = inputs()[6]; // Description
+      page.onPaymentFieldFocus(focusEvent(input));
+
+      const [item, content] = (keyboard.keepInView as jasmine.Spy).calls.mostRecent().args;
+      expect(item).toBe(input.closest('ion-item'));
+      expect(content).toBe(input.closest('ion-content'));
+    });
+
+    it('releases 150 ms after the last field loses focus (plan risk F3)', fakeAsync(() => {
+      page.onPaymentFieldFocus(focusEvent(inputs()[6]));
+      page.onPaymentFieldBlur();
+      tick(149);
+      expect(releases[0]).not.toHaveBeenCalled();
+      tick(1);
+      expect(releases[0]).toHaveBeenCalledTimes(1);
+    }));
+
+    it('moving to the next field starts its session before releasing the previous one (US1 AC4)', fakeAsync(() => {
+      page.onPaymentFieldFocus(focusEvent(inputs()[5]));
+      page.onPaymentFieldBlur();
+      tick(50);
+      page.onPaymentFieldFocus(focusEvent(inputs()[6]));
+
+      expect(keyboard.keepInView).toHaveBeenCalledTimes(2);
+      expect(releases[0]).toHaveBeenCalledTimes(1);
+      tick(200);
+      expect(releases[1]).not.toHaveBeenCalled(); // the blur timer was cancelled
+    }));
+
+    it('releases when the dialog closes (plan risk F3)', fakeAsync(() => {
+      page.onPaymentFieldFocus(focusEvent(inputs()[6]));
+      page.closeAddPaymentModal();
+      expect(releases[0]).toHaveBeenCalledTimes(1);
+      tick(200);
+      expect(releases[0]).toHaveBeenCalledTimes(1);
+    }));
+
+    it('releases when the page is destroyed (plan risk F3)', () => {
+      page.onPaymentFieldFocus(focusEvent(inputs()[6]));
+      page.ngOnDestroy();
+      expect(releases[0]).toHaveBeenCalledTimes(1);
+    });
+
+    it('does nothing while a receipt is being read (FR-005)', () => {
+      page.isExtractingReceipt = true;
+      page.onPaymentFieldFocus(focusEvent(inputs()[6]));
+      expect(keyboard.keepInView).not.toHaveBeenCalled();
     });
   });
 
