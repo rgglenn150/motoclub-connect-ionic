@@ -9,6 +9,7 @@ MotoClub Connect is a mobile application built using Ionic Angular, with Express
 - [Installation](#installation)
 - [Running the App](#running-the-app)
 - [API Endpoints](#api-endpoints)
+- [Versioning](#versioning)
 - [Contributing](#contributing)
 - [License](#license)
 
@@ -37,3 +38,18 @@ Make sure you have the following installed:
 ```bash
 git clone https://github.com/rgglenn150/motoclub-connect-ionic.git
 cd motoclub-connect
+```
+
+## Versioning
+
+The app's version lives in one place: `version` in `package.json`. The Me page shows it as `motoclubconnect vX.Y.Z`; nothing else holds a copy.
+
+Every pull request that changes the shipped app bumps the version **in the same PR**:
+
+| Change | Bump | Example |
+|--------|------|---------|
+| Bug fix | patch | 1.0.0 → 1.0.1 |
+| New feature (or a fix and a feature together) | minor, patch back to 0 | 1.0.1 → 1.1.0 |
+
+- **No bump** for changes that don't alter the shipped app (tests only, docs, specs, CI) and for release merges (`development` → `master`).
+- **Two open PRs bumped to the same number?** Whichever merges second bumps again above the first before it merges, so every merge to `development` ends on a new, higher version. Git shows this as a conflict on the `version` line.
