@@ -78,9 +78,8 @@ describe('MePage', () => {
       fixture.detectChanges();
       const http = TestBed.inject(HttpTestingController);
       http
-        .match(() => true)
-        .filter((req) => req.request.url.includes('stats'))
-        .forEach((req) => req.flush({ message: 'offline' }, { status: 0, statusText: 'Unknown Error' }));
+        .expectOne((req) => req.url.includes('/me/stats'))
+        .flush({ message: 'offline' }, { status: 0, statusText: 'Unknown Error' });
       tick();
       fixture.detectChanges();
 
