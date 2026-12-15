@@ -1,4 +1,4 @@
-import { Component, OnInit, QueryList, ViewChild, ViewChildren } from '@angular/core';
+import { Component, OnInit, QueryList, ViewChild, ViewChildren, OnDestroy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ActionSheetButton, ActionSheetController, AlertController, IonModal, ToastController, ViewWillLeave } from '@ionic/angular';
 import { Subscription } from 'rxjs';
@@ -15,6 +15,7 @@ import { UserStateService } from '../../../service/user-state.service';
 import { ClubService } from '../../../service/club.service';
 import { RemittanceService } from '../../../service/remittance.service';
 import { Remittance, RemittanceChangeResponse, RemittanceSummary } from '../../../models/remittance.model';
+import { KeyboardAssistService, ScrollArea } from '../../../service/keyboard-assist.service';
 
 /** Same limit as the server's receipt upload (spec 008, contracts). */
 const MAX_RECEIPT_BYTES = 10 * 1024 * 1024;
@@ -27,7 +28,7 @@ type DialogId = 'payment' | 'addPayment' | 'bulkVerify' | 'editCollection' | 're
   templateUrl: './collection-detail.page.html',
   styleUrls: ['./collection-detail.page.scss'],
 })
-export class CollectionDetailPage implements OnInit, ViewWillLeave, DialogHost {
+export class CollectionDetailPage implements OnInit, OnDestroy, ViewWillLeave, DialogHost {
   clubId: string = '';
   collectionId: string = '';
 
@@ -99,7 +100,52 @@ export class CollectionDetailPage implements OnInit, ViewWillLeave, DialogHost {
     private receiptImage: ReceiptImageService,
     private dialogs: DialogHistoryService,
     private remittanceService: RemittanceService,
+    private keyboardAssist: KeyboardAssistService,
   ) {}
+
+  ngOnDestroy() {
+    this.endKeyboardAssist();
+  }
+
+  // ---- Keep the focused Add Payment field above the keyboard (spec 015) ----
+
+  private releaseKeyboardAssist: (() => void) | null = null;
+  private keyboardBlurTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** An Add Payment field got focus: keep its row above the on-screen keyboard. */
+  onPaymentFieldFocus(ev: Event) {
+    // Fields are locked while a receipt is read (spec 006 US4); never scroll for them.
+    if (this.isExtractingReceipt) return;
+    const target = ev.target as HTMLElement | null;
+    const item = target?.closest('ion-item') as HTMLElement | null;
+    const content = target?.closest('ion-content') as ScrollArea | null;
+    if (!item || !content) return;
+
+    this.clearKeyboardBlurTimer();
+    // Start the new field's session before releasing the previous one, so the padding stays.
+    const previous = this.releaseKeyboardAssist;
+    this.releaseKeyboardAssist = this.keyboardAssist.keepInView(item, content);
+    previous?.();
+  }
+
+  /** A field lost focus: release shortly after, unless another field takes focus first. */
+  onPaymentFieldBlur() {
+    this.clearKeyboardBlurTimer();
+    this.keyboardBlurTimer = setTimeout(() => this.endKeyboardAssist(), 150);
+  }
+
+  private endKeyboardAssist() {
+    this.clearKeyboardBlurTimer();
+    this.releaseKeyboardAssist?.();
+    this.releaseKeyboardAssist = null;
+  }
+
+  private clearKeyboardBlurTimer() {
+    if (this.keyboardBlurTimer) {
+      clearTimeout(this.keyboardBlurTimer);
+      this.keyboardBlurTimer = null;
+    }
+  }
 
   ngOnInit() {
     this.clubId = this.route.snapshot.paramMap.get('clubId') || '';
@@ -391,6 +437,7 @@ export class CollectionDetailPage implements OnInit, ViewWillLeave, DialogHost {
   }
 
   closeAddPaymentModal() {
+    this.endKeyboardAssist();
     this.showAddPaymentModal = false;
     this.receiptFile = null;
     this.receiptPreviewUrl = null;
