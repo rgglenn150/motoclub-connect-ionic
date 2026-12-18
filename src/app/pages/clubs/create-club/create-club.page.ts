@@ -134,19 +134,19 @@ export class CreateClubPage implements OnInit {
             next: () => {
               this.isLoading = false; // Hide loading spinner
               this.toastService.presentToast('Club created and logo uploaded!', 'top', 2000);
-              this.router.navigate(['/home']);
+              this.openNewClub(clubId);
             },
             error: (uploadErr) => {
               this.isLoading = false; // Hide loading spinner
               console.error('Error uploading logo:', uploadErr);
               this.toastService.presentToast('Club created, but logo upload failed.', 'top', 3000);
-              this.router.navigate(['/home']);
+              this.openNewClub(clubId);
             },
           });
         } else {
           this.isLoading = false; // Hide loading spinner
           this.toastService.presentToast('Club created successfully!', 'top', 2000);
-          this.router.navigate(['/home']);
+          this.openNewClub(clubId);
         }
       },
       error: (error) => {
@@ -155,5 +155,14 @@ export class CreateClubPage implements OnInit {
         this.toastService.presentToast('Error creating club. Please try again.', 'top', 3000);
       }
     });
+  }
+
+  /**
+   * Opens the club just created, replacing this form in the history so Back
+   * returns to where creation started (spec 016). Without an id, goes to the
+   * app home as before (FR-008).
+   */
+  private openNewClub(clubId?: string) {
+    this.router.navigate(clubId ? ['/clubs', clubId] : ['/home'], { replaceUrl: true });
   }
 }
