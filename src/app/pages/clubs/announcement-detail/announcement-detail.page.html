@@ -1,0 +1,81 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button (click)="goBack()" aria-label="Back">
+        <ion-icon slot="icon-only" name="arrow-back-outline"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+    <ion-title>Announcement</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <div *ngIf="loading" class="state" data-test="detail-loading">
+    <ion-spinner name="crescent"></ion-spinner>
+  </div>
+
+  <div *ngIf="unavailable" class="state" data-test="detail-unavailable">
+    <ion-icon name="megaphone-outline"></ion-icon>
+    <p>This announcement is no longer available.</p>
+    <ion-button fill="outline" size="small" (click)="goBack()">Back to the club</ion-button>
+  </div>
+
+  <div *ngIf="error && !loading" class="state" data-test="detail-error">
+    <ion-icon name="cloud-offline-outline"></ion-icon>
+    <p>{{ error }}</p>
+    <ion-button fill="outline" size="small" (click)="load()" data-test="detail-retry">Try again</ion-button>
+  </div>
+
+  <ng-container *ngIf="announcement && !loading">
+    <article class="announcement" [class.pinned]="announcement.pinned">
+      <p *ngIf="announcement.pinned" class="pinned-subtitle"><ion-icon name="pin"></ion-icon> PINNED</p>
+      <h1 data-test="detail-title">{{ announcement.title }}</h1>
+      <p class="meta">
+        {{ announcement.createdBy.username }} · {{ announcement.createdAt | date: 'MMM d, y, h:mm a' }}<span
+          *ngIf="announcement.editedAt"> · edited</span>
+      </p>
+      <p class="content">{{ announcement.content }}</p>
+      <div *ngIf="announcement.canManage" class="actions" data-test="detail-actions">
+        <ion-button fill="clear" size="small" (click)="openComposer()">
+          <ion-icon slot="start" name="create-outline"></ion-icon>Edit
+        </ion-button>
+        <ion-button fill="clear" size="small" (click)="togglePin()">
+          <ion-icon slot="start" [name]="announcement.pinned ? 'pin-outline' : 'pin'"></ion-icon>{{ announcement.pinned ? 'Unpin' : 'Pin' }}
+        </ion-button>
+        <ion-button fill="clear" size="small" color="danger" (click)="confirmDelete()">
+          <ion-icon slot="start" name="trash-outline"></ion-icon>Delete
+        </ion-button>
+      </div>
+    </article>
+
+    <section class="comments">
+      <h2>{{ announcement.commentCount }} {{ announcement.commentCount === 1 ? 'comment' : 'comments' }}</h2>
+      <p *ngIf="comments.length === 0" class="no-comments">No comments yet.</p>
+      <div *ngFor="let c of comments; trackBy: trackById" class="comment" data-test="comment">
+        <div class="comment-head">
+          <p class="comment-meta"><strong>{{ c.user.username }}</strong> · {{ c.createdAt | date: 'MMM d, h:mm a' }}</p>
+          <ion-button *ngIf="c.canDelete" fill="clear" size="small" color="medium" (click)="confirmDeleteComment(c)"
+            aria-label="Delete comment" data-test="comment-delete">
+            <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+          </ion-button>
+        </div>
+        <p class="comment-text" data-test="comment-text">{{ c.text }}</p>
+      </div>
+
+      <ion-item class="comment-box" lines="none">
+        <ion-textarea label="Add a comment" labelPlacement="stacked" [(ngModel)]="commentText" [autoGrow]="true"
+          rows="2" [maxlength]="commentMax" [counter]="true" placeholder="Write a comment…"
+          (ionFocus)="onCommentFocus($event)" (ionBlur)="onCommentBlur()" data-test="comment-input"></ion-textarea>
+      </ion-item>
+      <p *ngIf="commentError" class="comment-error" role="alert">{{ commentError }}</p>
+      <ion-button expand="block" color="brand-amber" [disabled]="sendingComment" (click)="sendComment()"
+        data-test="comment-send">
+        <ion-spinner *ngIf="sendingComment" name="crescent"></ion-spinner>
+        <span *ngIf="!sendingComment">Send</span>
+      </ion-button>
+    </section>
+  </ng-container>
+</ion-content>
+
+<app-announcement-composer [isOpen]="showComposer" [editing]="true" [form]="form" [error]="composerError"
+  [saving]="saving" (save)="saveComposer()" (dismiss)="closeComposer()"></app-announcement-composer>

@@ -1,0 +1,85 @@
+<div class="announcements">
+  <div *ngIf="isAdmin" class="new-announcement">
+    <ion-button expand="block" fill="outline" color="brand-amber" (click)="openComposer()" data-test="new-announcement">
+      <ion-icon slot="start" name="megaphone-outline"></ion-icon>
+      New announcement
+    </ion-button>
+  </div>
+
+  <div *ngIf="loading" class="state" data-test="feed-loading">
+    <ion-spinner name="crescent"></ion-spinner>
+    <p>Loading announcements…</p>
+  </div>
+
+  <div *ngIf="error && !loading" class="state" data-test="feed-error">
+    <ion-icon name="cloud-offline-outline"></ion-icon>
+    <p>{{ error }}</p>
+    <ion-button fill="outline" size="small" (click)="load()" data-test="feed-retry">Try again</ion-button>
+  </div>
+
+  <div *ngIf="isEmpty" class="state" data-test="feed-empty">
+    <ion-icon name="megaphone-outline"></ion-icon>
+    <p>No announcements yet</p>
+    <p *ngIf="isAdmin" class="hint">Post one to tell your members what's going on.</p>
+  </div>
+
+  <ng-container *ngIf="!loading && !error">
+    <ng-container *ngFor="let a of pinned; trackBy: trackById">
+      <ng-container *ngTemplateOutlet="card; context: { $implicit: a }"></ng-container>
+    </ng-container>
+    <ng-container *ngFor="let a of announcements; trackBy: trackById">
+      <ng-container *ngTemplateOutlet="card; context: { $implicit: a }"></ng-container>
+    </ng-container>
+
+    <div *ngIf="nextCursor" class="load-more">
+      <ion-button fill="clear" (click)="loadMore()" [disabled]="loadingMore" data-test="load-more">
+        <ion-spinner *ngIf="loadingMore" name="crescent"></ion-spinner>
+        <span *ngIf="!loadingMore">{{ loadMoreError ? "Couldn't load more. Try again" : 'Load older announcements' }}</span>
+      </ion-button>
+    </div>
+  </ng-container>
+</div>
+
+<ng-template #card let-a>
+  <ion-card class="asphalt-card announcement" [class.pinned]="a.pinned" data-test="announcement">
+    <div class="open-area" (click)="open(a)" data-test="announcement-open">
+      <ion-card-header>
+        <ion-card-subtitle *ngIf="a.pinned" class="pinned-subtitle" data-test="pinned-badge">
+          <ion-icon name="pin"></ion-icon> PINNED
+        </ion-card-subtitle>
+        <ion-card-title data-test="announcement-title">{{ a.title }}</ion-card-title>
+        <p class="meta">
+          {{ a.createdBy.username }} · {{ a.createdAt | date: 'MMM d, h:mm a' }}<span *ngIf="a.editedAt"> · edited</span>
+        </p>
+      </ion-card-header>
+      <ion-card-content>
+        <p class="content">{{ preview(a) }}
+          <a *ngIf="isLong(a) && !expanded.has(a._id)" class="more" (click)="expand(a, $event)">more</a>
+        </p>
+        <div *ngIf="a.latestComments.length" class="latest-comments">
+          <p *ngFor="let c of a.latestComments" class="comment">
+            <strong>{{ c.user.username }}</strong> {{ c.text }}
+          </p>
+        </div>
+        <p class="comment-count">
+          <ion-icon name="chatbubble-outline"></ion-icon>
+          {{ a.commentCount }} {{ a.commentCount === 1 ? 'comment' : 'comments' }}
+        </p>
+      </ion-card-content>
+    </div>
+    <div *ngIf="a.canManage" class="actions" data-test="announcement-actions">
+      <ion-button fill="clear" size="small" (click)="openComposer(a)" aria-label="Edit announcement">
+        <ion-icon slot="start" name="create-outline"></ion-icon>Edit
+      </ion-button>
+      <ion-button fill="clear" size="small" (click)="togglePin(a)" [attr.aria-label]="a.pinned ? 'Unpin' : 'Pin'">
+        <ion-icon slot="start" [name]="a.pinned ? 'pin-outline' : 'pin'"></ion-icon>{{ a.pinned ? 'Unpin' : 'Pin' }}
+      </ion-button>
+      <ion-button fill="clear" size="small" color="danger" (click)="confirmDelete(a)" aria-label="Delete announcement">
+        <ion-icon slot="start" name="trash-outline"></ion-icon>Delete
+      </ion-button>
+    </div>
+  </ion-card>
+</ng-template>
+
+<app-announcement-composer [isOpen]="showComposer" [editing]="!!editingId" [form]="form" [error]="composerError"
+  [saving]="saving" (save)="saveComposer()" (dismiss)="closeComposer()"></app-announcement-composer>

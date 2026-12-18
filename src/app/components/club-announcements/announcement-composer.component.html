@@ -1,0 +1,31 @@
+<ion-modal [isOpen]="isOpen" (willDismiss)="dismiss.emit()" class="announcement-composer">
+  <ng-template>
+    <ion-header>
+      <ion-toolbar>
+        <ion-title>{{ editing ? 'Edit announcement' : 'New announcement' }}</ion-title>
+        <ion-buttons slot="end">
+          <ion-button (click)="dismiss.emit()" aria-label="Close">
+            <ion-icon slot="icon-only" name="close"></ion-icon>
+          </ion-button>
+        </ion-buttons>
+      </ion-toolbar>
+    </ion-header>
+    <ion-content class="ion-padding">
+      <ion-item>
+        <ion-input label="Title" labelPlacement="stacked" [(ngModel)]="form.title" [maxlength]="titleMax"
+          [counter]="true" placeholder="e.g. Sunday ride moved to 7 AM" (ionFocus)="onFieldFocus($event)"
+          (ionBlur)="onFieldBlur()"></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-textarea label="Announcement" labelPlacement="stacked" [(ngModel)]="form.content" [maxlength]="contentMax"
+          [counter]="true" [autoGrow]="true" rows="5" placeholder="What do your members need to know?"
+          (ionFocus)="onFieldFocus($event)" (ionBlur)="onFieldBlur()"></ion-textarea>
+      </ion-item>
+      <p *ngIf="error" class="composer-error" role="alert" data-test="composer-error">{{ error }}</p>
+      <ion-button expand="block" color="brand-amber" [disabled]="saving" (click)="save.emit()" data-test="composer-save">
+        <ion-spinner *ngIf="saving" name="crescent"></ion-spinner>
+        <span *ngIf="!saving">{{ editing ? 'Save changes' : 'Post announcement' }}</span>
+      </ion-button>
+    </ion-content>
+  </ng-template>
+</ion-modal>

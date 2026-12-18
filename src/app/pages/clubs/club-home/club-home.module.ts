@@ -11,6 +11,7 @@ import { ClubHomePage } from './club-home.page';
 import { SharedModule } from '../../../shared/shared.module';
 
 import { CollectionProgressModule } from '../../../components/collection-progress/collection-progress.module';
+import { ClubAnnouncementsModule } from '../../../components/club-announcements/club-announcements.module';
 
 @NgModule({
   imports: [
@@ -20,7 +21,8 @@ import { CollectionProgressModule } from '../../../components/collection-progres
     ClubHomePageRoutingModule,
     NetworkIndicatorModule,
     SharedModule,
-    CollectionProgressModule
+    CollectionProgressModule,
+    ClubAnnouncementsModule
   ],
   declarations: [ClubHomePage]
 })

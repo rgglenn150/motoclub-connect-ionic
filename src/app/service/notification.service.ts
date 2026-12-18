@@ -14,7 +14,10 @@ export interface Notification {
     | 'role_change'
     // Spec 009: to a member who received collected funds; data carries collectionId.
     | 'remittance_recorded'
-    | 'remittance_voided';
+    | 'remittance_voided'
+    // Spec 017: a new club announcement, and a comment on yours; data carries announcementId.
+    | 'announcement_posted'
+    | 'announcement_comment';
   message: string;
   club?: {
     _id: string;
@@ -190,7 +193,10 @@ export class NotificationService implements OnDestroy {
       role_change: `You are now an admin of ${notification.club?.name}`,
       // The server's text names the amount and collection (spec 009).
       remittance_recorded: notification.message,
-      remittance_voided: notification.message
+      remittance_voided: notification.message,
+      // The server's text names the club / commenter and the title (spec 017).
+      announcement_posted: notification.message,
+      announcement_comment: notification.message
     };
     
     return templates[notification.type] || notification.message;
@@ -207,7 +213,9 @@ export class NotificationService implements OnDestroy {
       new_member: 'people',
       role_change: 'star',
       remittance_recorded: 'cash-outline',
-      remittance_voided: 'cash-outline'
+      remittance_voided: 'cash-outline',
+      announcement_posted: 'megaphone-outline',
+      announcement_comment: 'chatbubble-outline'
     };
     
     return icons[type as keyof typeof icons] || 'notifications';
@@ -224,7 +232,9 @@ export class NotificationService implements OnDestroy {
       new_member: 'secondary',
       role_change: 'warning',
       remittance_recorded: 'success',
-      remittance_voided: 'danger'
+      remittance_voided: 'danger',
+      announcement_posted: 'tertiary',
+      announcement_comment: 'primary'
     };
     
     return colors[type as keyof typeof colors] || 'medium';

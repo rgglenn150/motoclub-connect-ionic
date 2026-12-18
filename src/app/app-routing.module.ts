@@ -51,6 +51,12 @@ const routes: Routes = [
     loadChildren: () => import('./pages/clubs/collection-detail/collection-detail.module').then(m => m.CollectionDetailPageModule),
   },
   {
+    // Spec 017: one club announcement, also opened from notifications.
+    path: 'clubs/:clubId/announcement/:announcementId',
+    loadChildren: () => import('./pages/clubs/announcement-detail/announcement-detail.module').then(m => m.AnnouncementDetailPageModule),
+    canActivate: [AuthGuard]
+  },
+  {
     path: 'notifications',
     loadChildren: () => import('./pages/notifications/notifications.module').then( m => m.NotificationsPageModule),
     canActivate: [AuthGuard]
