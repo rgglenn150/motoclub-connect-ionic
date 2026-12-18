@@ -2341,7 +2341,17 @@ export class ClubHomePage implements OnInit, OnDestroy, ViewWillEnter, ViewWillL
       next: (res) => {
         this.collections.unshift(res.collection);
         this.isSavingCollection = false;
-        this.closeAddCollectionModal();
+        const newId = res.collection?._id;
+        if (!newId) {
+          this.closeAddCollectionModal();
+          return;
+        }
+        // Open the new collection (spec 016). The dialog's history marker is
+        // replaced by the collection URL instead of popped: location.back() is
+        // asynchronous and could land after this navigation (research R2).
+        this.pushedModalHistoryState = false;
+        this.showAddCollectionModal = false;
+        this.router.navigate(['/clubs', this.clubId, 'collection', newId], { replaceUrl: true });
       },
       error: () => { this.isSavingCollection = false; }
     });
