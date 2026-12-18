@@ -262,38 +262,6 @@ ion-segment-button {
     }
 }
 
-/* Pinned Announcement Card Styling */
-.pinned-announcement {
-    border-left: 6px solid var(--ion-color-brand-amber);
-    background: linear-gradient(135deg, #4A5568 0%, #5A6B7D 100%);
-    position: relative;
-    
-    &::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 2px;
-        background: var(--ion-color-brand-amber);
-        opacity: 0.6;
-    }
-}
-
-.pinned-subtitle {
-    display: flex;
-    align-items: center;
-    font-weight: 700;
-    color: var(--ion-color-brand-amber);
-    font-size: 0.75rem !important;
-    letter-spacing: 0.5px;
-
-    ion-icon {
-        margin-right: 8px;
-        font-size: 1rem;
-    }
-}
-
 /* Members List Styling */
 ion-searchbar {
     padding-inline: 8px;
@@ -1631,5 +1599,16 @@ ion-action-sheet.dark-theme-action-sheet {
     border-color: #F59E0B;
 
     ion-label { color: #000000; font-weight: 600; }
+  }
+}
+
+// Spec 017: shown on the Feed tab to people who aren't members.
+.announcements-join-note {
+  text-align: center;
+  padding: 24px 16px;
+  color: var(--ion-color-medium);
+
+  ion-icon {
+    font-size: 40px;
   }
 }

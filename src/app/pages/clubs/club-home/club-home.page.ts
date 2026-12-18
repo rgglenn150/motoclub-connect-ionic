@@ -50,11 +50,6 @@ interface Member {
   avatarUrl: string;
 }
 
-interface PinnedPost {
-  title: string;
-  content: string;
-}
-
 @Component({
   selector: 'app-club-home',
   templateUrl: './club-home.page.html',
@@ -179,12 +174,6 @@ export class ClubHomePage implements OnInit, OnDestroy, ViewWillEnter, ViewWillL
     isPrivate: false,
     coverPhotoUrl: 'https://placehold.co/600x250/2D3748/FFFFFF?text=Loading...',
     logoUrl: 'https://placehold.co/100x100/4A5568/FFFFFF?text=..',
-  };
-
-  pinnedPost: PinnedPost = {
-    title: 'Clubhouse Maintenance Day',
-    content:
-      "Heads up, everyone! We're having a mandatory maintenance day this Saturday. Please come down to help clean and prep for the new season. Pizza and drinks on us!",
   };
 
   // Members data will be loaded from the API when the members tab is viewed
@@ -2341,7 +2330,17 @@ export class ClubHomePage implements OnInit, OnDestroy, ViewWillEnter, ViewWillL
       next: (res) => {
         this.collections.unshift(res.collection);
         this.isSavingCollection = false;
-        this.closeAddCollectionModal();
+        const newId = res.collection?._id;
+        if (!newId) {
+          this.closeAddCollectionModal();
+          return;
+        }
+        // Open the new collection (spec 016). The dialog's history marker is
+        // replaced by the collection URL instead of popped: location.back() is
+        // asynchronous and could land after this navigation (research R2).
+        this.pushedModalHistoryState = false;
+        this.showAddCollectionModal = false;
+        this.router.navigate(['/clubs', this.clubId, 'collection', newId], { replaceUrl: true });
       },
       error: () => { this.isSavingCollection = false; }
     });

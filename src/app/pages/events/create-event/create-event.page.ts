@@ -307,7 +307,7 @@ export class CreateEventPage implements OnInit {
           this.uploadEventImage(eventId, response);
         } else {
           // No image to upload, finish successfully
-          this.handleEventCreationSuccess();
+          this.handleEventCreationSuccess(response._id);
         }
       },
       error: (error) => {
@@ -323,21 +323,21 @@ export class CreateEventPage implements OnInit {
    */
   private uploadEventImage(eventId: string, eventResponse: ClubEvent) {
     if (!this.selectedImageFile) {
-      this.handleEventCreationSuccess();
+      this.handleEventCreationSuccess(eventResponse._id);
       return;
     }
 
     this.eventService.uploadEventImage(eventId, this.selectedImageFile).subscribe({
       next: (updatedEvent: ClubEvent) => {
         console.log('Event image uploaded successfully:', updatedEvent);
-        this.handleEventCreationSuccess();
+        this.handleEventCreationSuccess(eventResponse._id);
       },
       error: (error) => {
         console.error('Error uploading event image:', error);
         // Event was created but image upload failed
         this.isLoading = false;
         this.toastService.presentToast('Event created successfully, but image upload failed. You can add an image later.', 'top', 4000);
-        this.navigateToClubHome();
+        this.navigateToNewEvent(eventResponse._id);
       }
     });
   }
@@ -345,7 +345,7 @@ export class CreateEventPage implements OnInit {
   /**
    * Handles successful event creation
    */
-  private async handleEventCreationSuccess() {
+  private async handleEventCreationSuccess(newEventId?: string) {
     this.isLoading = false;
     
     // Show success message with enhanced UX
@@ -357,7 +357,20 @@ export class CreateEventPage implements OnInit {
     });
     await toast.present();
     
-    this.navigateToClubHome();
+    this.navigateToNewEvent(newEventId);
+  }
+
+  /**
+   * Opens the event just created, replacing this form in the history so Back
+   * returns to where creation started (spec 016). Without an id, falls back to
+   * the club page / Events tab as before (FR-008).
+   */
+  private navigateToNewEvent(newEventId?: string) {
+    if (!newEventId) {
+      this.navigateToClubHome();
+      return;
+    }
+    this.router.navigate(['/event', newEventId], { replaceUrl: true });
   }
 
   /**

@@ -1,6 +1,6 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, Optional } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { NavController, AlertController, ToastController } from '@ionic/angular';
+import { NavController, AlertController, ToastController, IonRouterOutlet } from '@ionic/angular';
 import { EventService, Event as AppEvent, EventAttendee } from 'src/app/service/event.service';
 
 @Component({
@@ -22,6 +22,7 @@ export class EventDetailPage implements OnInit {
     private eventService: EventService,
     private alertCtrl: AlertController,
     private toastCtrl: ToastController,
+    @Optional() private routerOutlet: IonRouterOutlet | null = null,
   ) {}
 
   ngOnInit() {
@@ -40,8 +41,19 @@ export class EventDetailPage implements OnInit {
     }
   }
 
+  /**
+   * Back to the previous page. When there is none (e.g. Create Event was the
+   * first page loaded and replaced itself with this one, spec 016 risk F2),
+   * open the event's club, or the Events tab for a public event.
+   */
   goBack() {
-    this.navCtrl.back();
+    if (!this.routerOutlet || this.routerOutlet.canGoBack()) {
+      this.navCtrl.back();
+      return;
+    }
+    const club = this.event?.scope === 'global' ? null : this.event?.club;
+    const clubId = typeof club === 'string' ? club : club?._id;
+    this.router.navigate(clubId ? ['/clubs', clubId] : ['/tabs/events'], { replaceUrl: true });
   }
 
   getClubName(club: any): string {
