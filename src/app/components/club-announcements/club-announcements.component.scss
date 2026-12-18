@@ -1,0 +1,107 @@
+.state {
+  text-align: center;
+  padding: 24px 16px;
+  color: var(--ion-color-medium);
+
+  ion-icon {
+    font-size: 40px;
+  }
+
+  .hint {
+    font-size: 14px;
+  }
+}
+
+.announcement {
+  margin: 12px 16px;
+
+  // Carries over the look of the old placeholder pinned card.
+  &.pinned {
+    border-left: 6px solid var(--ion-color-brand-amber);
+    background: linear-gradient(135deg, #4a5568 0%, #5a6b7d 100%);
+  }
+
+  .open-area {
+    cursor: pointer;
+  }
+
+  ion-card-title {
+    font-size: 18px;
+    overflow-wrap: anywhere;
+  }
+
+  .meta {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--ion-color-medium);
+  }
+
+  .content {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .more {
+    margin-left: 4px;
+    color: var(--ion-color-brand-amber);
+  }
+
+  .latest-comments {
+    margin-top: 12px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+
+    .comment {
+      margin: 4px 0;
+      font-size: 14px;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .comment-count {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--ion-color-medium);
+  }
+}
+
+.pinned-subtitle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  font-size: 0.75rem !important;
+  letter-spacing: 0.5px;
+  color: var(--ion-color-brand-amber);
+}
+
+.new-announcement {
+  margin: 12px 16px 0;
+
+  ion-button {
+    min-height: 44px;
+  }
+}
+
+.announcement .actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  padding: 0 8px 8px;
+
+  ion-button {
+    min-height: 44px;
+  }
+}
+
+.load-more {
+  text-align: center;
+  padding-bottom: 16px;
+
+  ion-button {
+    min-height: 44px;
+  }
+}

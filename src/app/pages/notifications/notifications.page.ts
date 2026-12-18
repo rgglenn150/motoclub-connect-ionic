@@ -141,6 +141,15 @@ export class NotificationsPage implements OnInit, OnDestroy {
           this.router.navigate(['/clubs', clubId]);
         }
         break;
+      case 'announcement_posted':
+      case 'announcement_comment':
+        // Open the announcement (spec 017 FR-011); its page explains if it's gone.
+        if (notification.data?.announcementId) {
+          this.router.navigate(['/clubs', clubId, 'announcement', notification.data.announcementId]);
+        } else {
+          this.router.navigate(['/clubs', clubId]);
+        }
+        break;
       case 'request_approved':
       case 'request_rejected':
       case 'new_member':

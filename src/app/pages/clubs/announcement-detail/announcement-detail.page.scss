@@ -1,0 +1,111 @@
+.state {
+  text-align: center;
+  padding: 32px 16px;
+  color: var(--ion-color-medium);
+
+  ion-icon {
+    font-size: 40px;
+  }
+}
+
+.announcement {
+  &.pinned {
+    border-left: 6px solid var(--ion-color-brand-amber);
+    padding-left: 12px;
+  }
+
+  h1 {
+    margin: 4px 0;
+    font-size: 22px;
+    overflow-wrap: anywhere;
+  }
+
+  .meta {
+    margin: 0 0 12px;
+    font-size: 13px;
+    color: var(--ion-color-medium);
+  }
+
+  .content {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+  }
+}
+
+.pinned-subtitle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-weight: 700;
+  font-size: 0.75rem;
+  letter-spacing: 0.5px;
+  color: var(--ion-color-brand-amber);
+}
+
+.comments {
+  margin-top: 24px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+
+  h2 {
+    font-size: 16px;
+  }
+
+  .no-comments {
+    color: var(--ion-color-medium);
+  }
+
+  .comment {
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+
+    .comment-meta {
+      margin: 0;
+      font-size: 13px;
+      color: var(--ion-color-medium);
+    }
+
+    .comment-text {
+      margin: 4px 0 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+
+  ion-button {
+    min-height: 44px;
+  }
+}
+
+.comment-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  ion-button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+.comment-box {
+  margin-top: 16px;
+}
+
+.comment-error {
+  margin: 8px 4px 0;
+  color: var(--ion-color-danger);
+  font-size: 14px;
+}
+
+ion-button[expand='block'] {
+  margin-top: 12px;
+  min-height: 44px;
+}

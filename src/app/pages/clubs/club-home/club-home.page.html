@@ -167,15 +167,6 @@
 
     <div [ngSwitch]="selectedTab">
       <div *ngSwitchCase="'feed'">
-        <ion-card class="asphalt-card pinned-announcement" *ngIf="pinnedPost">
-          <ion-card-header>
-            <ion-card-subtitle class="pinned-subtitle">
-              <ion-icon name="pin"></ion-icon> PINNED ANNOUNCEMENT
-            </ion-card-subtitle>
-            <ion-card-title>{{ pinnedPost.title }}</ion-card-title>
-          </ion-card-header>
-          <ion-card-content>{{ pinnedPost.content }}</ion-card-content>
-        </ion-card>
 
         <!-- Operation-specific error indicators -->
         <div *ngIf="operationErrors.clubData && canViewContent" class="operation-error">
@@ -194,8 +185,13 @@
           </ion-item>
         </div>
 
-        <!-- Feed content will be implemented later - for now just show pinned post -->
-        <!-- Future: Add club posts, activities, updates, etc. -->
+        <!-- Club announcements (spec 017): members only, so non-members never fetch (risk F4). -->
+        <app-club-announcements *ngIf="isUserMember" [clubId]="clubId || ''" [isMember]="isUserMember"
+          [isAdmin]="isUserAdmin"></app-club-announcements>
+        <div *ngIf="!isUserMember && !isLoading && !statusLoading" class="announcements-join-note">
+          <ion-icon name="megaphone-outline"></ion-icon>
+          <p>Join the club to see its announcements.</p>
+        </div>
       </div>
 
       <div *ngSwitchCase="'members'">
