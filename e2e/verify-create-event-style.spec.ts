@@ -1,13 +1,14 @@
 
 import { test, expect } from '@playwright/test';
+import { TEST_CREDENTIALS } from './test-utils/auth';
 
 test.describe('Create Event Page Styling Verification', () => {
   test.beforeEach(async ({ page }) => {
     // Navigate to the app and log in
     await page.goto('/');
     await page.click('ion-button[routerLink="/login"]');
-    await page.fill('ion-input[formControlName="email"]', 'tubiglang@gmail.com');
-    await page.fill('ion-input[formControlName="password"]', 'qwe123qwe');
+    await page.fill('ion-input[formControlName="email"]', TEST_CREDENTIALS.email);
+    await page.fill('ion-input[formControlName="password"]', TEST_CREDENTIALS.password);
     await page.click('ion-button[type="submit"]');
     await page.waitForURL('/home');
   });
