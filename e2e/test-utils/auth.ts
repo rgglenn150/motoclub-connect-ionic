@@ -5,12 +5,24 @@ export interface TestCredentials {
   password: string;
 }
 
+function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`${name} is not set. Add it to .env (gitignored) to run the tests that sign in.`);
+  }
+  return value;
+}
+
 /**
- * Test credentials from environment variables
+ * Test credentials from environment variables, read only when a test signs in
  */
 export const TEST_CREDENTIALS: TestCredentials = {
-  email: process.env.TEST_USER_EMAIL || 'tubiglang@gmail.com',
-  password: process.env.TEST_USER_PASSWORD || 'qwe123qwe'
+  get email() {
+    return requireEnv('TEST_USER_EMAIL');
+  },
+  get password() {
+    return requireEnv('TEST_USER_PASSWORD');
+  },
 };
 
 /**
