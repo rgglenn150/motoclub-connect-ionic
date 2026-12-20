@@ -1,10 +1,11 @@
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick, waitForAsync } from '@angular/core/testing';
 import { IonicModule } from '@ionic/angular';
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, Subject, of, throwError } from 'rxjs';
 import { GeolocationService } from 'src/app/service/geolocation.service';
 import { LocationPreferencesService } from 'src/app/service/location-preferences.service';
-import { PlacesService } from 'src/app/service/places.service';
+import { WeatherData } from 'src/app/models/weather.model';
+import { EnhancedLocation, PlacesService } from 'src/app/service/places.service';
 import { UserService } from 'src/app/service/user.service';
 import { WeatherService } from 'src/app/service/weather.service';
 
@@ -16,6 +17,7 @@ describe('WeatherWidget2Component', () => {
   let placesService: jasmine.SpyObj<PlacesService>;
   let userService: jasmine.SpyObj<UserService>;
   let weatherService: jasmine.SpyObj<WeatherService>;
+  let geolocationService: jasmine.SpyObj<GeolocationService>;
 
   beforeEach(waitForAsync(() => {
     placesService = jasmine.createSpyObj('PlacesService', [
@@ -40,6 +42,9 @@ describe('WeatherWidget2Component', () => {
     weatherService.getCurrentWeather.and.returnValue(NEVER);
     weatherService.getDefaultLocationWeather.and.returnValue(NEVER);
 
+    geolocationService = jasmine.createSpyObj('GeolocationService', ['reverseGeocode']);
+    geolocationService.reverseGeocode.and.returnValue(of('Street 1, Iloilo City, Philippines'));
+
     const preferencesService = jasmine.createSpyObj('LocationPreferencesService', ['getCurrentPreferences'], {
       preferences$: NEVER,
     });
@@ -53,7 +58,7 @@ describe('WeatherWidget2Component', () => {
         { provide: UserService, useValue: userService },
         { provide: WeatherService, useValue: weatherService },
         { provide: LocationPreferencesService, useValue: preferencesService },
-        { provide: GeolocationService, useValue: jasmine.createSpyObj('GeolocationService', ['reverseGeocode']) },
+        { provide: GeolocationService, useValue: geolocationService },
       ],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
     }).compileComponents();
@@ -100,5 +105,99 @@ describe('WeatherWidget2Component', () => {
     component.refreshWithFastLocation();
 
     expect(placesService.getFastLocation).toHaveBeenCalled();
+  });
+
+  describe('when weather fails (spec 019)', () => {
+    const weather = (current: number): WeatherData => ({
+      location: { latitude: 10.7, longitude: 122.56, timezone: 'Asia/Manila' },
+      temperature: { current },
+      conditions: { description: 'Mainly clear', code: 1, iconName: 'sunny' },
+      metrics: { humidity: 60, windSpeed: 10 },
+      timestamps: { lastUpdated: '2026-12-20T14:00' },
+    });
+    const gps: EnhancedLocation = {
+      lat: 14.6, lng: 120.98, accuracy: 10, timestamp: 0, source: 'browser', confidence: 'high',
+    };
+
+    /** Which of the card's states are on screen. */
+    function shown(): string[] {
+      fixture.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+      const card: HTMLElement = fixture.nativeElement;
+      return ['.loading-container', '.error-container', '.enable-location-container', '.verdict-section'].filter(
+        (selector) => card.querySelector(selector)
+      );
+    }
+
+    it('keeps the weather when an older load fails later', async () => {
+      const older = new Subject<WeatherData>();
+      const newer = new Subject<WeatherData>();
+      weatherService.getCurrentWeather.and.returnValues(older, newer);
+      component.savedLocation = { latitude: 10.7, longitude: 122.56 };
+
+      await component.fetchWeatherData(false, false);
+      await component.fetchWeatherData(false, false);
+      newer.next(weather(30));
+      older.error(new Error('down'));
+
+      expect(component.hasError).toBeFalse();
+      expect(component.currentWeather?.temperature.current).toBe(30);
+    });
+
+    it('ignores an older load that was still waiting for GPS', async () => {
+      let answerGps!: (location: EnhancedLocation) => void;
+      placesService.getFastLocation.and.returnValue(new Promise((resolve) => (answerGps = resolve)));
+      weatherService.getCurrentWeather.and.returnValue(of(weather(30)));
+      component.savedLocation = { latitude: 10.7, longitude: 122.56, updatedAt: new Date() };
+
+      const older = component.fetchWeatherData(false, true);
+      await component.fetchWeatherData(false, false);
+      weatherService.getCurrentWeather.calls.reset();
+      answerGps(gps);
+      await older;
+
+      expect(weatherService.getCurrentWeather).not.toHaveBeenCalled();
+      expect(component.usingFallbackLocation).toBeTrue();
+      expect(component.isGettingLocation).toBeFalse();
+      expect(component.isLoading).toBeFalse();
+    });
+
+    it('shows the error, not a blank card, when location and weather both fail', async () => {
+      userService.getUserLocation.and.returnValue(throwError(() => new Error('404')));
+      const result = new Subject<WeatherData>();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      weatherService.getDefaultLocationWeather.and.returnValue(result);
+
+      await component.fetchWeatherData();
+      expect(shown()).toEqual(['.enable-location-container']);
+
+      result.error(new Error('down'));
+      expect(shown()).toEqual(['.error-container']);
+    });
+
+    it('stops loading when the page is left', async () => {
+      const result = new Subject<WeatherData>();
+      weatherService.getCurrentWeather.and.returnValue(result);
+      component.savedLocation = { latitude: 10.7, longitude: 122.56 };
+      await component.fetchWeatherData(false, false);
+
+      component.ngOnDestroy();
+
+      expect(result.observed).toBeFalse();
+    });
+
+    it('asks for weather after 5 seconds when the saved location never arrives', fakeAsync(() => {
+      userService.getUserLocation.and.returnValue(NEVER);
+      component.ngOnInit();
+
+      tick(4900);
+      expect(weatherService.getDefaultLocationWeather).not.toHaveBeenCalled();
+
+      tick(100);
+      flushMicrotasks();
+      expect(weatherService.getDefaultLocationWeather).toHaveBeenCalled();
+      expect(component.showEnableLocationPrompt).toBeFalse();
+    }));
   });
 });

@@ -8,7 +8,7 @@ import {
 import { WeatherService } from '../../service/weather.service';
 import { LocationPreferencesService } from '../../service/location-preferences.service'; // Assuming you have this service
 import { WeatherData } from '../../models/weather.model';
-import { Subject, takeUntil } from 'rxjs'; // Added Subject and takeUntil
+import { Subject, Subscription, firstValueFrom, takeUntil, timeout } from 'rxjs'; // Added Subject and takeUntil
 import { GeolocationService } from 'src/app/service/geolocation.service';
 import {
   PlacesService,
@@ -65,6 +65,9 @@ export class WeatherWidget2Component implements OnInit, OnDestroy {
 
   private destroy$ = new Subject<void>();
   private enhancedLocation: EnhancedLocation | null = null;
+  // Only the newest load may change the card; older ones are ignored
+  private latestLoad = 0;
+  private weatherSubscription?: Subscription;
   public weatherCode: number | null = null;
 
   // Saved location fallback properties
@@ -72,6 +75,7 @@ export class WeatherWidget2Component implements OnInit, OnDestroy {
   public savedLocation: { latitude: number; longitude: number; updatedAt?: Date } | null = null;
   // Weather is for the saved/default location, not a fresh GPS read
   public usingFallbackLocation: boolean = false;
+  private readonly SAVED_LOCATION_TIMEOUT = 5000; // Don't hold up the weather for longer
   private readonly LOCATION_UPDATE_INTERVAL = 12 * 60 * 60 * 1000; // 12 hours in ms
 
   constructor(
@@ -109,7 +113,9 @@ export class WeatherWidget2Component implements OnInit, OnDestroy {
     console.log('Checking for saved location in database...');
 
     try {
-      const savedLocationData = await this.userService.getUserLocation().toPromise();
+      const savedLocationData = await firstValueFrom(
+        this.userService.getUserLocation().pipe(timeout(this.SAVED_LOCATION_TIMEOUT))
+      );
 
       if (savedLocationData && savedLocationData.latitude && savedLocationData.longitude) {
         console.log('Found saved location in database:', savedLocationData);
@@ -164,6 +170,8 @@ export class WeatherWidget2Component implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.latestLoad++;
+    this.weatherSubscription?.unsubscribe();
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -179,7 +187,12 @@ export class WeatherWidget2Component implements OnInit, OnDestroy {
     useHighAccuracy: boolean = false,
     allowPrompt: boolean = true
   ): Promise<void> {
+    const load = ++this.latestLoad;
+    const isOutdated = () => load !== this.latestLoad;
+    this.weatherSubscription?.unsubscribe();
+
     this.isLoading = true;
+    this.isGettingLocation = false; // An older load may have been waiting for GPS
     this.hasError = false;
     this.showEnableLocationPrompt = false; // Reset the prompt when fetching
     this.usingFallbackLocation = false;
@@ -207,6 +220,9 @@ export class WeatherWidget2Component implements OnInit, OnDestroy {
         const currentLocation = useHighAccuracy
           ? await this.placesService.getHighAccuracyLocation()
           : await this.placesService.getFastLocation();
+        if (isOutdated()) {
+          return;
+        }
 
         if (currentLocation) {
           console.log('Got enhanced location:', currentLocation);
@@ -232,13 +248,18 @@ export class WeatherWidget2Component implements OnInit, OnDestroy {
           weatherObservable = this.getSavedLocationWeather();
         }
       } catch (error) {
+        if (isOutdated()) {
+          return;
+        }
         console.warn('Error getting current location:', error);
         this.handleLocationError(error as Error);
         // Try saved location fallback
         weatherObservable = this.getSavedLocationWeather();
       } finally {
-        this.isGettingLocation = false;
-        this.cdr.markForCheck();
+        if (!isOutdated()) {
+          this.isGettingLocation = false;
+          this.cdr.markForCheck();
+        }
       }
     } else if (!preferences.useGps && preferences.preferredLocation) {
       // Use preferred location from settings
@@ -260,7 +281,7 @@ export class WeatherWidget2Component implements OnInit, OnDestroy {
     }
 
     // Subscribe to weather data
-    weatherObservable.subscribe({
+    this.weatherSubscription = weatherObservable.subscribe({
       next: (data) => {
         this.currentWeather = data;
         console.log('Weather data received:', data.location);
@@ -269,6 +290,9 @@ export class WeatherWidget2Component implements OnInit, OnDestroy {
         this.geolocationService
           .reverseGeocode(data.location.latitude, data.location.longitude)
           .subscribe((address) => {
+            if (isOutdated()) {
+              return;
+            }
             console.log('Reverse geocoded address:', address);
             if (address) {
               this.locationName = this.extractCityFromAddress(address);
@@ -343,6 +367,7 @@ export class WeatherWidget2Component implements OnInit, OnDestroy {
 
     this.errorMessage = userMessage;
     this.hasError = true;
+    this.showEnableLocationPrompt = false; // The template hides the error while this is set
     this.isLoading = false;
     this.isGettingLocation = false;
     this.cdr.markForCheck();

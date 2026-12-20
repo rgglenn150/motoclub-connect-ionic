@@ -214,6 +214,12 @@
 
       </div>
 
+      <!-- Weather that couldn't be updated -->
+      <div *ngIf="currentWeather.olderWeatherFetchedAt" class="last-updated-section older-weather">
+        <ion-icon name="cloud-offline-outline" class="update-icon"></ion-icon>
+        <span class="update-text">Weather from {{ currentWeather.olderWeatherFetchedAt | date:'shortTime' }}</span>
+      </div>
+
       <!-- Last Updated Timestamp -->
       <div *ngIf="shouldShowSavedLocationAge()" class="last-updated-section">
         <ion-icon name="time-outline" class="update-icon"></ion-icon>

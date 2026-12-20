@@ -68,6 +68,9 @@ export interface WeatherData {
 
   /** 3-day forecast data */
   forecast?: ForecastDay[];
+
+  /** When this was fetched (ms), set only when older weather stands in for a failed update */
+  olderWeatherFetchedAt?: number;
 }
 
 /**

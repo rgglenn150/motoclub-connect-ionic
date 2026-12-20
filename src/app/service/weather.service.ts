@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Observable, throwError, from, of, timer, EMPTY } from 'rxjs';
-import { catchError, map, switchMap, retry, retryWhen, delayWhen, take, timeout } from 'rxjs/operators';
+import { Observable, throwError, from, of, timer } from 'rxjs';
+import { catchError, map, switchMap, retry, timeout } from 'rxjs/operators';
 import { WeatherData, WeatherResponse, CurrentWeather } from '../models/weather.model';
 import { PlacesService } from './places.service';
 import { NetworkService } from './network.service';
@@ -12,7 +12,8 @@ import { NetworkService } from './network.service';
 export class WeatherService {
   private readonly apiUrl = 'https://api.open-meteo.com/v1/forecast';
   private readonly cacheTimeout = 10 * 60 * 1000; // 10 minutes in milliseconds
-  private readonly offlineCacheTimeout = 24 * 60 * 60 * 1000; // 24 hours for offline mode
+  private readonly maxOlderWeatherAge = 3 * 60 * 60 * 1000; // 3 hours, when an update isn't possible
+  private readonly maxWait = 30 * 1000; // 30 seconds for a request and all its retries
   private readonly cacheKey = 'weather_cache';
   private weatherCache = new Map<string, { data: WeatherData; timestamp: number }>();
   private offlineRetryAttempts = 0;
@@ -41,36 +42,26 @@ export class WeatherService {
    * Get cached weather data if available and not expired
    * @param latitude - Latitude coordinate
    * @param longitude - Longitude coordinate
-   * @param allowExpiredForOffline - Allow expired cache data when offline
    * @returns Cached WeatherData or null
    */
-  private getCachedWeather(latitude: number, longitude: number, allowExpiredForOffline = false): WeatherData | null {
-    const cacheKey = this.generateCacheKey(latitude, longitude);
-    const cached = this.weatherCache.get(cacheKey);
-    
-    if (cached) {
-      const age = Date.now() - cached.timestamp;
-      const isExpired = age >= this.cacheTimeout;
-      
-      // Return fresh cache data
-      if (!isExpired) {
-        console.log('Weather data served from fresh cache for coordinates:', latitude, longitude);
-        return cached.data;
-      }
-      
-      // Return stale cache data if offline and within offline timeout
-      if (allowExpiredForOffline && !this.networkService.isOnline() && age < this.offlineCacheTimeout) {
-        console.log('Weather data served from stale cache (offline mode) for coordinates:', latitude, longitude);
-        return cached.data;
-      }
-      
-      // Clean expired cache entry if online or beyond offline timeout
-      if (this.networkService.isOnline() || age >= this.offlineCacheTimeout) {
-        this.weatherCache.delete(cacheKey);
-      }
+  private getCachedWeather(latitude: number, longitude: number): WeatherData | null {
+    const cached = this.weatherCache.get(this.generateCacheKey(latitude, longitude));
+    return cached && Date.now() - cached.timestamp < this.cacheTimeout ? cached.data : null;
+  }
+
+  /**
+   * Get the last weather for a place when it can't be updated, if recent enough to be useful.
+   * Weather past the normal cache time carries the time it was fetched, so it can be marked.
+   * @param latitude - Latitude coordinate
+   * @param longitude - Longitude coordinate
+   * @returns WeatherData or null
+   */
+  private getLastWeather(latitude: number, longitude: number): WeatherData | null {
+    const cached = this.weatherCache.get(this.generateCacheKey(latitude, longitude));
+    if (!cached || Date.now() - cached.timestamp > this.maxOlderWeatherAge) {
+      return null;
     }
-    
-    return null;
+    return this.getCachedWeather(latitude, longitude) ?? { ...cached.data, olderWeatherFetchedAt: cached.timestamp };
   }
 
   /**
@@ -89,14 +80,14 @@ export class WeatherService {
   }
 
   /**
-   * Clear expired cache entries
+   * Clear cache entries that are too old to show at all
    */
   private cleanExpiredCache(): void {
     const now = Date.now();
     const keysToDelete: string[] = [];
     
     this.weatherCache.forEach((cached, key) => {
-      if ((now - cached.timestamp) >= this.cacheTimeout) {
+      if (now - cached.timestamp > this.maxOlderWeatherAge) {
         keysToDelete.push(key);
       }
     });
@@ -114,24 +105,17 @@ export class WeatherService {
     // Clean expired cache entries periodically
     this.cleanExpiredCache();
     
-    // Check cache first (including stale data for offline mode)
-    const cachedData = this.getCachedWeather(latitude, longitude, true);
-    
-    // If offline, return cached data or throw error
-    if (!this.networkService.isOnline()) {
-      if (cachedData) {
-        return of(cachedData);
-      } else {
-        return throwError(() => new Error('No internet connection and no cached weather data available'));
-      }
+    const freshData = this.getCachedWeather(latitude, longitude);
+    if (freshData) {
+      return of(freshData);
     }
-    
-    // If online and have fresh cache data, return it
-    if (cachedData) {
-      const freshCachedData = this.getCachedWeather(latitude, longitude, false);
-      if (freshCachedData) {
-        return of(freshCachedData);
-      }
+
+    // If offline, return the last weather or throw error
+    if (!this.networkService.isOnline()) {
+      const lastWeather = this.getLastWeather(latitude, longitude);
+      return lastWeather
+        ? of(lastWeather)
+        : throwError(() => new Error('No internet connection and no cached weather data available'));
     }
 
     // Make API call with enhanced error handling - now includes daily forecast
@@ -158,31 +142,22 @@ export class WeatherService {
           this.offlineRetryAttempts = 0;
           return weatherData;
         }),
-        retryWhen(errors => 
-          errors.pipe(
-            delayWhen((error, retryIndex) => {
-              // If we exceed max retries, return stale cache or error
-              if (retryIndex >= retryIntervals.length) {
-                if (cachedData) {
-                  console.warn('API failed after max retries, returning stale cache data');
-                  return EMPTY; // This will cause the retryWhen to complete, but we handle it below
-                } else {
-                  return throwError(() => error);
-                }
-              }
-              
-              const delay = retryIntervals[retryIndex];
-              console.log(`Weather API retry ${retryIndex + 1} after ${delay}ms`);
-              return timer(delay);
-            }),
-            take(retryIntervals.length)
-          )
-        ),
+        // After the last retry, the error goes on to catchError
+        retry({
+          count: retryIntervals.length,
+          delay: (_error, retryCount) => {
+            const delay = retryIntervals[retryCount - 1];
+            console.log(`Weather API retry ${retryCount} after ${delay}ms`);
+            return timer(delay);
+          }
+        }),
+        timeout({ first: this.maxWait }),
         catchError(error => {
-          // Return stale cache data if available, otherwise throw error
-          if (cachedData) {
-            console.warn('Weather API failed, returning stale cache data:', error.message);
-            return of(cachedData);
+          // Return the last weather if available, otherwise throw error
+          const lastWeather = this.getLastWeather(latitude, longitude);
+          if (lastWeather) {
+            console.warn('Weather API failed, returning the last weather:', error.message);
+            return of(lastWeather);
           } else {
             return this.handleError(error);
           }
