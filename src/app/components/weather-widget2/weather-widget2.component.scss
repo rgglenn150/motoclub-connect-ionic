@@ -381,6 +381,20 @@
   }
 }
 
+// Riders must notice that this weather isn't current
+.older-weather {
+  .update-icon,
+  .update-text {
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  + .last-updated-section {
+    border-top: 0;
+  }
+}
+
 // Update Current Location
 .update-location-section {
   display: flex;

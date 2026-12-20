@@ -2,6 +2,7 @@ import { test, expect, Browser, BrowserContext, Page } from '@playwright/test';
 
 /**
  * Spec 018: the home weather card stays compact in every state.
+ * Spec 019: it ends in weather or an error when the weather service fails.
  * Everything is mocked: no account, backend or network is needed.
  */
 
@@ -50,23 +51,47 @@ function weather(long: boolean) {
   };
 }
 
-/** Opens home with the weather card in the given state. `savedAge` controls the "Location saved" line. */
+/**
+ * Opens home with the weather card in the given state. `savedAge` controls the "Location saved" line.
+ * With `outage`, the test controls the clock (starting at 2:00 PM) and whether the weather service is down.
+ */
 async function openCard(
   browser: Browser,
   mode: Mode,
   state: State,
-  { width = 375, savedAge = false }: { width?: number; savedAge?: boolean } = {}
+  {
+    width = 375,
+    savedAge = false,
+    outage,
+  }: { width?: number; savedAge?: boolean; outage?: { down: boolean } } = {}
 ): Promise<Page> {
   const gps = state === 'loaded' || state === 'long' || state === 'loading';
   const context = await browser.newContext({
     baseURL: APP,
     viewport: { width, height: 812 },
     serviceWorkers: 'block',
+    timezoneId: 'Asia/Manila',
     permissions: gps ? ['geolocation'] : [],
     geolocation: gps ? { latitude: 10.72, longitude: 122.56 } : undefined,
   });
   contexts.push(context);
   const page = await context.newPage();
+  if (outage) {
+    await page.clock.install({ time: new Date('2026-12-20T14:00:00+08:00') });
+    if (gps) {
+      // The app ignores old positions, so they must follow the test's clock
+      await page.addInitScript(() => {
+        navigator.geolocation.getCurrentPosition = (success) =>
+          success({ coords: { latitude: 10.72, longitude: 122.56, accuracy: 10 }, timestamp: Date.now() } as GeolocationPosition);
+      });
+    }
+    // Moving the clock triggers the app's own connectivity check, which must not mark it offline
+    await page.addInitScript(() => {
+      const realFetch = window.fetch;
+      window.fetch = (input, init) =>
+        String(input).includes('favicon.ico') ? Promise.resolve(new Response('')) : realFetch(input, init);
+    });
+  }
 
   await page.addInitScript(
     ({ token, offline }) => {
@@ -85,6 +110,9 @@ async function openCard(
     async (route) => {
       const url = route.request().url();
       if (url.includes('open-meteo')) {
+        if (outage?.down) {
+          return route.fulfill({ status: 500, json: {} });
+        }
         // Left unanswered while loading
         return state === 'loading' ? undefined : route.fulfill({ json: weather(state === 'long') });
       }
@@ -111,6 +139,10 @@ async function openCard(
 
   await page.goto(`/tabs/home?ionic:mode=${mode}`);
   const card = page.locator(CARD);
+  if (outage?.down) {
+    await waitOutRetries(page);
+    return page;
+  }
   if (state === 'loading') {
     await expect(card.locator('.loading-container ion-spinner')).toBeVisible();
   } else if (state === 'error') {
@@ -126,6 +158,21 @@ async function openCard(
   // Let Ionic finish sizing its buttons and icons
   await page.waitForTimeout(500);
   return page;
+}
+
+/** Moves the clock past the 30 second limit, letting each automatic retry get its answer. */
+async function waitOutRetries(page: Page): Promise<void> {
+  for (let second = 0; second < 32; second++) {
+    await page.clock.runFor(1000);
+    await page.waitForTimeout(20);
+  }
+}
+
+/** The states on screen. There must always be exactly one. */
+async function shownStates(page: Page): Promise<string[]> {
+  const states = ['.loading-container', '.error-container', '.enable-location-container', '.verdict-section'];
+  const counts = await Promise.all(states.map((state) => page.locator(`${CARD} ${state}`).count()));
+  return states.filter((_, i) => counts[i] > 0);
 }
 
 async function height(page: Page, selector = CARD): Promise<number> {
@@ -258,5 +305,68 @@ for (const mode of ['ios', 'md'] as const) {
         }
       });
     }
+  });
+
+  test.describe(`Weather service outage (${mode})`, () => {
+    test('ends in an error, and Retry works once the service is back', async ({ browser }) => {
+      const loaded = await height(await openCard(browser, mode, 'loaded'));
+      const outage = { down: true };
+      const page = await openCard(browser, mode, 'loaded', { outage });
+      expect(await shownStates(page)).toEqual(['.error-container']);
+      expect.soft(await height(page)).toBeLessThanOrEqual(loaded);
+      const retry = page.locator(`${CARD} .retry-button`).first();
+
+      await retry.click();
+      await expect(page.locator(`${CARD} .loading-container`)).toBeVisible();
+      await waitOutRetries(page);
+      expect(await shownStates(page)).toEqual(['.error-container']);
+
+      outage.down = false;
+      await retry.click();
+      await expect(page.locator(`${CARD} .verdict-title`)).toBeVisible();
+      expect(await shownStates(page)).toEqual(['.verdict-section']);
+      await expect(page.locator(`${CARD} .older-weather`)).toHaveCount(0);
+    });
+
+    test('shows the error when the location is unavailable too', async ({ browser }) => {
+      const page = await openCard(browser, mode, 'prompt', { outage: { down: true } });
+      expect(await shownStates(page)).toEqual(['.error-container']);
+
+      await page.locator(`${CARD} .retry-button`).first().click();
+      await waitOutRetries(page);
+      expect(await shownStates(page)).toEqual(['.error-container']);
+    });
+
+    test('keeps one-hour-old weather, with its time, until the service is back', async ({ browser }) => {
+      const outage = { down: false };
+      const page = await openCard(browser, mode, 'loaded', { outage });
+      const older = page.locator(`${CARD} .older-weather`);
+      await expect(older).toHaveCount(0);
+
+      outage.down = true;
+      await page.clock.fastForward('01:00:00');
+      await page.locator(`${CARD} .refresh-button`).click();
+      await waitOutRetries(page);
+      expect(await shownStates(page)).toEqual(['.verdict-section']);
+      await expect(older).toHaveText(/Weather from 2:00 PM/);
+      expect.soft(await height(page)).toBeLessThanOrEqual(limit(OLD.noLines));
+      expect.soft(await outsideCard(page)).toEqual([]);
+
+      outage.down = false;
+      await page.locator(`${CARD} .refresh-button`).click();
+      await expect(older).toHaveCount(0);
+      await expect(page.locator(`${CARD} .verdict-title`)).toBeVisible();
+    });
+
+    test('does not show four-hour-old weather', async ({ browser }) => {
+      const outage = { down: false };
+      const page = await openCard(browser, mode, 'loaded', { outage });
+
+      outage.down = true;
+      await page.clock.fastForward('04:00:00');
+      await page.locator(`${CARD} .refresh-button`).click();
+      await waitOutRetries(page);
+      expect(await shownStates(page)).toEqual(['.error-container']);
+    });
   });
 }
