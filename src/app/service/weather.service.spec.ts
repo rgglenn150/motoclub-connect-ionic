@@ -400,7 +400,7 @@ describe('WeatherService', () => {
       expect(service.isCached(latitude, longitude)).toBeFalse();
     });
 
-    it('should clean expired cache entries', () => {
+    it('should treat cached weather as expired after 10 minutes', () => {
       const latitude = 10.6953;
       const longitude = 122.5442;
 
@@ -412,10 +412,17 @@ describe('WeatherService', () => {
       // Verify it's cached
       expect(service.isCached(latitude, longitude)).toBeTrue();
 
-      // Mock time passage (11 minutes to exceed 10-minute timeout)
-      spyOn(Date, 'now').and.returnValue(Date.now() + 11 * 60 * 1000);
+      // Move the clock. The times are worked out before the spy replaces Date.now.
+      const fetchedAt = Date.now();
+      const clock = spyOn(Date, 'now');
 
-      // Cache should now be expired - next call should hit API
+      // 9 minutes later the weather is still current
+      clock.and.returnValue(fetchedAt + 9 * 60 * 1000);
+      expect(service.isCached(latitude, longitude)).toBeTrue();
+
+      // 11 minutes later it has expired, so the next call hits the API
+      clock.and.returnValue(fetchedAt + 11 * 60 * 1000);
+      expect(service.isCached(latitude, longitude)).toBeFalse();
       service.getCurrentWeather(latitude, longitude).subscribe();
       const req2 = httpMock.expectOne(request => request.url === apiUrl);
       req2.flush(mockApiResponse);
