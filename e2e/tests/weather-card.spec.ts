@@ -18,6 +18,8 @@ const OLD = { withAge: 531, noLines: 494, withUpdateButton: 587 };
 const limit = (oldHeight: number) => Math.floor(oldHeight * 0.7);
 
 const contexts: BrowserContext[] = [];
+// Every weather request's URL, for checking which position was used
+const weatherRequests: string[] = [];
 
 function fakeToken(): string {
   const payload = Buffer.from(JSON.stringify({ exp: 4000000000, _id: 'u1' })).toString('base64');
@@ -81,8 +83,23 @@ async function openCard(
     if (gps) {
       // The app ignores old positions, so they must follow the test's clock
       await page.addInitScript(() => {
-        navigator.geolocation.getCurrentPosition = (success) =>
-          success({ coords: { latitude: 10.72, longitude: 122.56, accuracy: 10 }, timestamp: Date.now() } as GeolocationPosition);
+        // The test sets what the phone answers to precise requests with `phoneAnswers(page, …)`
+        const w = window as any;
+        w.__preciseAnswer = { latitude: 10.72, accuracy: 5 };
+        navigator.geolocation.getCurrentPosition = (success, _error, options) => {
+          const answer = options?.enableHighAccuracy ? w.__preciseAnswer : { latitude: 10.72, accuracy: 10 };
+          if (answer) {
+            success({ coords: { latitude: answer.latitude, longitude: 122.56, accuracy: answer.accuracy }, timestamp: Date.now() } as GeolocationPosition);
+          }
+        };
+        navigator.geolocation.watchPosition = (success) => {
+          const answer = w.__preciseAnswer;
+          if (answer) {
+            setTimeout(() => success({ coords: { latitude: answer.latitude, longitude: 122.56, accuracy: answer.accuracy }, timestamp: Date.now() } as GeolocationPosition), 500);
+          }
+          return 1;
+        };
+        navigator.geolocation.clearWatch = () => undefined;
       });
     }
     // Moving the clock triggers the app's own connectivity check, which must not mark it offline
@@ -110,6 +127,7 @@ async function openCard(
     async (route) => {
       const url = route.request().url();
       if (url.includes('open-meteo')) {
+        weatherRequests.push(url);
         if (outage?.down) {
           return route.fulfill({ status: 500, json: {} });
         }
@@ -173,6 +191,11 @@ async function shownStates(page: Page): Promise<string[]> {
   const states = ['.loading-container', '.error-container', '.enable-location-container', '.verdict-section'];
   const counts = await Promise.all(states.map((state) => page.locator(`${CARD} ${state}`).count()));
   return states.filter((_, i) => counts[i] > 0);
+}
+
+/** What the phone answers to a precise location request: a position, or nothing (`null`). */
+async function phoneAnswers(page: Page, answer: { latitude: number; accuracy: number } | null): Promise<void> {
+  await page.evaluate((a) => ((window as any).__preciseAnswer = a), answer);
 }
 
 async function height(page: Page, selector = CARD): Promise<number> {
@@ -367,6 +390,47 @@ for (const mode of ['ios', 'md'] as const) {
       await page.locator(`${CARD} .refresh-button`).click();
       await waitOutRetries(page);
       expect(await shownStates(page)).toEqual(['.error-container']);
+    });
+  });
+
+  test.describe(`Precise location refresh (${mode})`, () => {
+    /** Opens the loaded card, then lets the remembered location expire (it lasts 5 minutes). */
+    async function openWithoutRememberedLocation(browser: Browser): Promise<Page> {
+      const page = await openCard(browser, mode, 'loaded', { outage: { down: false } });
+      await page.clock.fastForward('00:06:00');
+      return page;
+    }
+
+    test('stops waiting for location within 15 seconds', async ({ browser }) => {
+      const page = await openWithoutRememberedLocation(browser);
+      await phoneAnswers(page, null);
+      await page.locator(`${CARD} .accurate-refresh-button`).click();
+      const waiting = page.locator(CARD).getByText('Getting your location...');
+      await expect(waiting).toBeVisible();
+
+      for (let second = 0; second < 14; second++) {
+        await page.clock.runFor(1000);
+        await page.waitForTimeout(20);
+      }
+      await expect(waiting).toBeVisible();
+
+      await page.clock.runFor(1500);
+      await expect(waiting).toHaveCount(0);
+      await expect(page.locator(`${CARD} .verdict-title`)).toBeVisible();
+    });
+
+    test('uses a 40 m position when nothing more precise comes', async ({ browser }) => {
+      const page = await openWithoutRememberedLocation(browser);
+      await phoneAnswers(page, { latitude: 10.91, accuracy: 40 });
+      weatherRequests.length = 0;
+      await page.locator(`${CARD} .accurate-refresh-button`).click();
+
+      for (let second = 0; second < 16; second++) {
+        await page.clock.runFor(1000);
+        await page.waitForTimeout(20);
+      }
+      await expect(page.locator(`${CARD} .verdict-title`)).toBeVisible();
+      expect(weatherRequests.filter((url) => url.includes('latitude=10.91'))).toHaveLength(1);
     });
   });
 }
