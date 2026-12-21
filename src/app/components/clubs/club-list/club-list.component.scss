@@ -80,10 +80,17 @@
 
 .card-footer {
   display: flex;
+  flex-wrap: wrap; // three items don't fit on one line on narrow phones
   justify-content: space-between;
+  gap: 4px 12px;
   padding: 0 16px 12px;
   font-size: 0.9rem;
   color: #A0AEC0;
+}
+
+// On its own line below members and privacy (spec 021)
+.upcoming-events {
+  flex-basis: 100%;
 }
 
 .footer-item {
