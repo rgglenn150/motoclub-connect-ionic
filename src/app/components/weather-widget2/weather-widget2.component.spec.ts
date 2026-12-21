@@ -200,4 +200,37 @@ describe('WeatherWidget2Component', () => {
       expect(component.showEnableLocationPrompt).toBeFalse();
     }));
   });
+
+  describe('Retry after a precise refresh (spec 020)', () => {
+    beforeEach(() => {
+      placesService.getHighAccuracyLocation.and.resolveTo(null);
+      weatherService.getCurrentWeather.and.returnValue(throwError(() => new Error('down')));
+      weatherService.getDefaultLocationWeather.and.returnValue(throwError(() => new Error('down')));
+    });
+
+    it('uses the quick location', async () => {
+      component.refreshWithHighAccuracy();
+      await fixture.whenStable();
+      expect(placesService.getHighAccuracyLocation).toHaveBeenCalledTimes(1);
+      expect(component.hasError).toBeTrue();
+
+      component.refreshWeatherWithLocation();
+      await fixture.whenStable();
+
+      expect(placesService.getFastLocation).toHaveBeenCalledTimes(1);
+      expect(placesService.getHighAccuracyLocation).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the arrow button precise', async () => {
+      component.refreshWithHighAccuracy();
+      await fixture.whenStable();
+      component.refreshWeatherWithLocation();
+      await fixture.whenStable();
+
+      component.refreshWithHighAccuracy();
+      await fixture.whenStable();
+
+      expect(placesService.getHighAccuracyLocation).toHaveBeenCalledTimes(2);
+    });
+  });
 });
