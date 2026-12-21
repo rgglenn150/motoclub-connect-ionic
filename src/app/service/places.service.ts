@@ -38,6 +38,8 @@ export interface LocationOptions {
   maxAccuracy?: number;
   maxRetries?: number;
   retryDelay?: number;
+  /** Watch for up to this long and take the best position, instead of single requests with retries */
+  bestWithinMs?: number;
 }
 
 export interface GeolocationError {
@@ -58,6 +60,9 @@ export class PlacesService {
   private cachedLocation: EnhancedLocation | null = null;
   private locationCacheExpiry = 5 * 60 * 1000; // 5 minutes
   private pendingLocationRequest: Promise<EnhancedLocation | null> | null = null;
+  // Positions less precise than this are never used, as with the quick location
+  private readonly usableAccuracy = 200; // meters
+  private readonly maxPositionAge = 5 * 60 * 1000; // 5 minutes
 
   // Default location configuration
   private defaultLocationOptions: LocationOptions = {
@@ -450,6 +455,15 @@ export class PlacesService {
       return this.getFallbackLocation();
     }
 
+    if (options.bestWithinMs) {
+      const location = await this.watchForBestPosition(options);
+      if (location) {
+        this.cachedLocation = location;
+        return location;
+      }
+      return this.getFallbackLocation();
+    }
+
     let lastError: any = null;
     const maxRetries = options.maxRetries || 3;
 
@@ -510,6 +524,75 @@ export class PlacesService {
 
     console.error('All location attempts failed:', lastError);
     return this.getFallbackLocation();
+  }
+
+  /**
+   * Watch the position for up to `options.bestWithinMs`. Ends with the first position that meets
+   * `maxAccuracy`, else the most precise one within `usableAccuracy`, else null. Always stops watching.
+   */
+  private watchForBestPosition(options: LocationOptions): Promise<EnhancedLocation | null> {
+    const target = options.maxAccuracy ?? this.usableAccuracy;
+    const native = this.isNativePlatform();
+    const watchOptions = {
+      enableHighAccuracy: true,
+      timeout: options.bestWithinMs,
+      maximumAge: options.maximumAge
+    };
+
+    return new Promise((resolve) => {
+      let best: Position | GeolocationPosition | null = null;
+      let finished = false;
+      let stopWatching: (() => void) | null = null;
+
+      const finish = (position: Position | GeolocationPosition | null) => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(limit);
+        stopWatching?.();
+        resolve(position ? this.convertToEnhancedLocation(position, native ? 'capacitor' : 'browser') : null);
+      };
+
+      const onPosition = (position: Position | GeolocationPosition) => {
+        const accuracy = position.coords.accuracy;
+        if (accuracy > this.usableAccuracy || Date.now() - position.timestamp > this.maxPositionAge) {
+          return;
+        }
+        if (!best || accuracy < best.coords.accuracy) {
+          best = position;
+        }
+        if (accuracy <= target) {
+          finish(position);
+        }
+      };
+
+      // Permission denied ends the attempt; a lost signal or a slow fix keeps watching until the limit
+      const onError = (error: any) => {
+        console.warn('Precise location update failed:', error);
+        if (error?.code === 1 || /denied/i.test(error?.message ?? '')) {
+          finish(null);
+        }
+      };
+
+      const limit = setTimeout(() => finish(best), options.bestWithinMs);
+
+      if (native) {
+        Geolocation.watchPosition(watchOptions, (position, error) =>
+          error ? onError(error) : position && onPosition(position)
+        )
+          .then((id) => {
+            stopWatching = () => void Geolocation.clearWatch({ id });
+            if (finished) stopWatching();
+          })
+          .catch((error) => {
+            onError(error);
+            finish(best);
+          });
+      } else {
+        const id = navigator.geolocation.watchPosition(onPosition, onError, watchOptions);
+        stopWatching = () => navigator.geolocation.clearWatch(id);
+        if (finished) stopWatching();
+      }
+    });
   }
 
   /**
@@ -648,11 +731,9 @@ export class PlacesService {
   async getHighAccuracyLocation(maxAccuracy: number = 10): Promise<EnhancedLocation | null> {
     return this.getCurrentLocation({
       enableHighAccuracy: true,
-      timeout: 30000, // Longer timeout for high accuracy
       maximumAge: 60000, // Shorter cache age for high accuracy
       maxAccuracy: maxAccuracy,
-      maxRetries: 5, // More retries for high accuracy
-      retryDelay: 3000 // Longer delay between retries
+      bestWithinMs: 15000 // Then take the best position received
     });
   }
 

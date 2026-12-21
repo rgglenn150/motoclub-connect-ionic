@@ -565,7 +565,9 @@ export class WeatherWidget2Component implements OnInit, OnDestroy {
    */
   public refreshWeatherWithLocation(): void {
     console.log('User requested weather refresh with fresh location');
-    this.fetchWeatherData(this.locationRefreshType === 'accurate');
+    // A precise request can be slow; the arrow button stays available for one
+    this.locationRefreshType = 'fast';
+    this.fetchWeatherData(false);
   }
 
   /**
