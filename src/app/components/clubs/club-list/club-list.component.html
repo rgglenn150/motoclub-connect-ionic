@@ -83,6 +83,10 @@
           <ion-icon [name]="club.isPrivate ? 'lock-closed-outline' : 'lock-open-outline'"></ion-icon>
           <span>{{ club.isPrivate ? 'Private' : 'Public' }}</span>
         </div>
+        <div class="footer-item upcoming-events" *ngIf="club.upcomingEventCount">
+          <ion-icon name="calendar-outline"></ion-icon>
+          <span>{{ club.upcomingEventCount }} upcoming {{ club.upcomingEventCount === 1 ? 'event' : 'events' }}</span>
+        </div>
       </div>
     </ion-card>
   </ion-list>

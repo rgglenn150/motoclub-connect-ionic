@@ -53,4 +53,36 @@ describe('ClubListComponent', () => {
     const routerLink = clubCard.nativeElement.getAttribute('ng-reflect-router-link');
     expect(routerLink).toBe('/clubs,1');
   });
+
+  describe('upcoming events (spec 021)', () => {
+    /** The text of each card's activity line, or null when it has none. */
+    function activityLines(clubs: Club[]): (string | null)[] {
+      clubService.getClubsPaginated.and.returnValue(of({ ...page, clubs, total: clubs.length }));
+      fixture.detectChanges();
+      return fixture.debugElement
+        .queryAll(By.css('ion-card.asphalt-card'))
+        .map((card) => card.query(By.css('.upcoming-events'))?.nativeElement.textContent.trim() ?? null);
+    }
+
+    const club = (id: string, extra: Partial<Club>): Club => ({
+      id, clubName: `Club ${id}`, description: 'd', isPrivate: false, memberCount: 2, ...extra,
+    });
+
+    it('shows the count, singular for one, and nothing for none', () => {
+      expect(
+        activityLines([
+          club('a', { upcomingEventCount: 3 }),
+          club('b', { upcomingEventCount: 1 }),
+          club('c', { upcomingEventCount: 0 }),
+          club('d', {}),
+        ])
+      ).toEqual(['3 upcoming events', '1 upcoming event', null, null]);
+    });
+
+    it('keeps the real member count', () => {
+      activityLines([club('a', { upcomingEventCount: 3, memberCount: 2 })]);
+      const footer: string = fixture.debugElement.query(By.css('.card-footer')).nativeElement.textContent;
+      expect(footer).toContain('2 Members');
+    });
+  });
 });
