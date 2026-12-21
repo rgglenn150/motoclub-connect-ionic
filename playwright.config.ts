@@ -90,24 +90,6 @@ export default defineConfig({
       },
     },
 
-    /* Weather Widget Specific Testing Project */
-    {
-      name: 'weather-widget-tests',
-      testMatch: '**/weather-widget.spec.ts',
-      use: { 
-        ...devices['Pixel 5'],
-        /* Optimized settings for weather widget testing */
-        geolocation: { latitude: 10.7202, longitude: 122.5621 },
-        permissions: ['geolocation'],
-        /* Longer timeout for weather API calls */
-        actionTimeout: 20000,
-        /* Capture more screenshots for weather widget debugging */
-        screenshot: 'always',
-        /* Slower motion for visual debugging */
-        slowMo: 100,
-      },
-    },
-
     /* Location Preferences Specific Testing Project */
     {
       name: 'location-preferences-tests',
